@@ -83,12 +83,14 @@ final class ModelTest extends BrowserTestBase {
       $name => ['target_id' => $file->id()],
     ]);
     $media->save();
-    $this->drupalPlaceBlock('models_3d_viewer', [
+    $placement = $this->drupalPlaceBlock('models_3d_viewer', [
       'media_uuid' => $media->uuid(),
       'alternative' => 'One <em>flat</em> triangle.',
       'loading' => 'immediate',
       'renderer' => 'babylon',
     ]);
+    $dependencies = $placement->getPlugin()->calculateDependencies();
+    $this->assertContains($media->getConfigDependencyName(), $dependencies['content'] ?? []);
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->load('anonymous')->revokePermission('view media')->save();
     $this->drupalGet('user/login');

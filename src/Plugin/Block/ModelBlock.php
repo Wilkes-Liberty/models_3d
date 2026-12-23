@@ -65,6 +65,17 @@ class ModelBlock extends BlockBase implements ContainerFactoryPluginInterface {
   }
 
   /**
+   * Exposes the selected Media item to Layout Builder and usage trackers.
+   */
+  public function calculateDependencies(): array {
+    $dependencies = parent::calculateDependencies();
+    if ($media = $this->media()) {
+      $dependencies['content'][] = $media->getConfigDependencyName();
+    }
+    return $dependencies;
+  }
+
+  /**
    * Checks both the published item and its file field before exposing a URL.
    */
   private function allowed(?MediaInterface $media, AccountInterface $account) {

@@ -67,7 +67,7 @@ final class SceneTest extends BrowserTestBase {
     $settings = $this->config('arcgis.settings');
     $catalog = [$id => ['kind' => 'scene', 'name' => 'A scene']];
     $settings->set('catalog', $catalog)->save();
-    $this->drupalPlaceBlock('models_3d_scene', [
+    $placement = $this->drupalPlaceBlock('models_3d_scene', [
       'media_uuid' => $media->uuid(),
       'alternative' => 'Triangle above a valley.',
       'portal_id' => $id,
@@ -78,6 +78,8 @@ final class SceneTest extends BrowserTestBase {
       'heading' => 0.0,
       'loading' => 'request',
     ]);
+    $dependencies = $placement->getPlugin()->calculateDependencies();
+    $this->assertContains($media->getConfigDependencyName(), $dependencies['content'] ?? []);
     $this->drupalLogin($this->drupalCreateUser(['view media']));
     $this->drupalGet('user');
     $assert = $this->assertSession();
