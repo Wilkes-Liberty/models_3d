@@ -54,6 +54,43 @@
       renderer.render(scene, camera);
     };
   }
+  async function googleView(element, source, root, modulePath, signal) {
+    if (!customElements.get('model-viewer')) {
+      if (!modulePath) throw new Error('Missing local viewer');
+      await import(modulePath);
+    }
+    signal.throwIfAborted();
+    const blob = await Drupal.models3dBlob(source, root.dataset.format, signal);
+    element.style.height = 'min(75vw, 480px)';
+    element.alt = root.getAttribute('aria-label');
+    element.loading = 'eager';
+    element.interactionPrompt = 'none';
+    await new Promise((resolve, reject) => {
+      element.addEventListener('load', resolve, { once: true, signal });
+      element.addEventListener('error', reject, { once: true, signal });
+      signal.addEventListener('abort', reject, { once: true });
+      element.src = blob;
+    });
+    const orbit = element.getCameraOrbit();
+    const target = element.getCameraTarget();
+    return (width, height, view) => {
+      const phi = Math.max(0.01, Math.min(Math.PI - 0.01, orbit.phi + view.x));
+      element.cameraOrbit = [
+        `${orbit.theta - view.y}rad`,
+        `${phi}rad`,
+        `${orbit.radius / view.zoom}m`,
+      ].join(' ');
+      element.cameraTarget = [
+        target.x + (view.pan * orbit.radius) / 3,
+        target.y,
+        target.z,
+      ]
+        .map((v) => `${v}m`)
+        .join(' ');
+      element.jumpCameraToGoal();
+    };
+  }
+
   function attachViewer(root) {
     const lifetime = new AbortController();
     viewers.set(root, lifetime);
@@ -84,42 +121,56 @@
       start.dataset.busy = 'true';
       status.textContent = Drupal.t('Loading model…');
       try {
-        const [createView, response] = await Promise.all([
-          root.dataset.renderer === 'babylon'
-            ? import(settings.models3dBabylon).then(
-                (module) => module.createView,
-              )
-            : threeView,
-          fetch(root.querySelector('.models-3d__download').href, {
-            signal: attempt.signal,
-            mode: 'same-origin',
-            redirect: 'error',
-          }),
-        ]);
-        if (
-          !response.ok ||
-          Number(response.headers.get('Content-Length')) > 134217728
-        ) {
-          throw new Error('Invalid model response');
-        }
-        const data = await response.arrayBuffer();
-        lifetime.signal.throwIfAborted();
-        if (!data.byteLength || data.byteLength > 134217728) {
-          throw new Error('Invalid model size');
-        }
-        const canvas = document.createElement('canvas');
-        const render = await createView(
-          canvas,
-          data,
-          root.dataset.format,
-          attempt.signal,
+        const engine = root.dataset.renderer;
+        const source = root.querySelector('.models-3d__download').href;
+        const modulePath = settings.models3dEngines?.[engine];
+        const canvas = document.createElement(
+          engine === 'google' ? 'model-viewer' : 'canvas',
         );
-        attempt.signal.throwIfAborted();
         attempt.signal.addEventListener('abort', () => canvas.remove());
-        canvas.setAttribute('aria-hidden', 'true');
         canvas.style.width = '100%';
         canvas.style.display = 'block';
         panel.insertBefore(canvas, start);
+        let render;
+        if (engine === 'google') {
+          render = await googleView(
+            canvas,
+            source,
+            root,
+            modulePath,
+            attempt.signal,
+          );
+        } else {
+          canvas.setAttribute('aria-hidden', 'true');
+          const [createView, response] = await Promise.all([
+            modulePath
+              ? import(modulePath).then((module) => module.createView)
+              : threeView,
+            fetch(source, {
+              signal: attempt.signal,
+              mode: 'same-origin',
+              redirect: 'error',
+            }),
+          ]);
+          if (
+            !response.ok ||
+            Number(response.headers.get('Content-Length')) > 134217728
+          ) {
+            throw new Error('Invalid model response');
+          }
+          const data = await response.arrayBuffer();
+          lifetime.signal.throwIfAborted();
+          if (!data.byteLength || data.byteLength > 134217728) {
+            throw new Error('Invalid model size');
+          }
+          render = await createView(
+            canvas,
+            data,
+            root.dataset.format,
+            attempt.signal,
+          );
+        }
+        attempt.signal.throwIfAborted();
         const view = { x: 0, y: 0, zoom: 1, pan: 0 };
         const draw = () => {
           const width = Math.max(1, panel.clientWidth);

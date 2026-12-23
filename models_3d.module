@@ -33,6 +33,9 @@ function models_3d_runtime_requirements(): array {
       $missing[] = $asset;
     }
   }
+  if (!models_3d_asset('model-viewer.js')) {
+    $missing[] = 'model-viewer.js';
+  }
   $severity = $missing ? 1 : 0;
   $enum = 'Drupal\Core\Extension\Requirement\RequirementSeverity';
   return [
@@ -49,7 +52,14 @@ function models_3d_runtime_requirements(): array {
  * Finds the optional local Babylon.js bundle independently of Three.js.
  */
 function models_3d_babylon_path(): ?string {
-  $path = \Drupal::service('extension.list.module')->getPath('models_3d') . '/js/vendor/babylon.js';
+  return models_3d_asset('babylon.js');
+}
+
+/**
+ * Returns a deployed browser bundle path or NULL.
+ */
+function models_3d_asset(string $file_name): ?string {
+  $path = \Drupal::service('extension.list.module')->getPath('models_3d') . '/js/vendor/' . $file_name;
   $file = \Drupal::root() . '/' . $path;
   return is_readable($file) && filesize($file) ? $path : NULL;
 }

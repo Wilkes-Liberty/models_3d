@@ -1,7 +1,7 @@
 # 3D Models
 
-I use this module to display local STL and OBJ files in Drupal File fields
-and place published Media in Layout Builder. The default viewer uses Three.js. Babylon.js is also available.
+I use this module to display local STL, OBJ, GLB and glTF files in Drupal File fields
+and place published Media in Layout Builder. The default surface viewer uses Three.js.
 Descriptions and downloads work without JavaScript or WebGL.
 
 ## Install
@@ -14,9 +14,9 @@ In the module directory, build the local viewer during deployment.
     npm ci --ignore-scripts
     npm run build
 
-Deploy js/vendor with the module, including LICENSE.txt and BABYLON-LICENSE.md. Do not deploy
+Deploy js/vendor with the module, including all license files. Do not deploy
 node_modules. The build copies the pinned Three.js ES modules, rewrites their
-imports to local paths and bundles Babylon.js separately with esbuild.
+imports to local paths and produces separate local bundles for the other renderers.
 Each placement loads only its selected rendering library. No third-party hosting or import map is
 required. Sites that already provide these files can implement
 hook_models_3d_library_path_alter() instead. Check Reports → Status report
@@ -24,17 +24,24 @@ for missing assets. Clear Drupal caches after changing the library path.
 
 ## Choose a renderer
 
-The File formatter settings and Media block offer a rendering library
-selector when js/vendor/babylon.js is installed. Choose Three.js for
-orientation-based surface colors or Babylon.js for a lit surface. Both
-use the same STL and OBJ uploads, keyboard controls and text alternative.
-The renderer never changes the download. When the Babylon.js bundle is
-absent, placements use Three.js. Rebuild caches after changing assets.
+| Input | Renderer | Use |
+| --- | --- | --- |
+| STL and OBJ | Three.js | Default surface colors based on orientation |
+| STL and OBJ | Babylon.js | Lit surfaces |
+| STL and OBJ | VTK.js | Polygon surface rendering |
+| GLB and glTF | Google model-viewer | Automatic local preview |
+| GLB and glTF | ArcGIS Maps SDK | Optional placement in an approved scene |
+
+Select a surface renderer on the Media block or File formatter. Only installed
+bundles appear. The surface renderer falls back to Three.js if its bundle is
+removed. For glTF, deploy js/vendor/model-viewer.js. The viewer reuses a
+registered model-viewer element if present. The original download is unchanged.
+The standalone preview has no dependency on the ArcGIS SDK.
 
 ## Configure a model
 
 1. Under Structure → Media types, add a type with the File source.
-2. Edit the source field. Allow stl and obj, keep a single value and enable
+2. Edit the source field. Allow stl, obj, glb and gltf, keep a single value and enable
    descriptions. Set a site-appropriate upload limit and storage scheme.
 3. Under Manage form display choose **3D model upload** to check new
    uploads. Under Manage display choose **3D model viewer**. Save both.
@@ -50,7 +57,39 @@ translation, publication state and Media and field access. For protected
 downloads configure Drupal private storage and verify file access separately.
 A public file remains public even if its Media is unpublished.
 
+## Place a model in an ArcGIS scene
+
+1. Install [ArcGIS](https://www.drupal.org/project/arcgis) and enable the
+   optional **3D Models for ArcGIS** submodule (models_3d_arcgis).
+2. Under Configuration → Media → ArcGIS approve a public web scene. Enable
+   interactive content only where the site allows the external SDK.
+3. Place **Maps → 3D model in an ArcGIS scene** in Layout Builder. Choose
+   published GLB or glTF Media, explain its location and choose the scene.
+4. Supply longitude and latitude in WGS84 decimal degrees. Enter the real
+   model height and base offset above ground in meters and clockwise heading
+   from north in degrees. Check placement against a known geographic reference.
+5. Open the scene using the keyboard. Confirm the location and accessible
+   download, then collapse it. A second map should use the same SDK bootstrap.
+
+The block uses the installed ArcGIS module's catalog, consent controls and
+scene element. It never injects a separate SDK. It places a bottom-anchored
+graphic in a temporary layer in the visitor's browser. It does not write to
+the portal. The ArcGIS SDK runs in the page and has access to the displayed
+model. Use only data cleared for that environment. Coordinates are printed
+alongside the model. Removing scene approval removes the scene, while the
+standalone download follows Media and file access.
+
 ## File limits
+
+GLB 2.0 uploads have a 32 MiB limit. The JSON portion and standalone glTF 2.0
+files have a 16 MiB limit. Use embedded buffers and PNG or JPEG resources.
+Export triangle primitives without compression, sparse accessors or extensions.
+The validator checks chunk boundaries, buffer ranges, declared triangle counts
+and the active node hierarchy. It is not a full glTF conformance validator.
+Browser previews also reject external resource references. Verify that the
+site content security policy allows local blob URLs for model resources.
+
+
 
 The upload widget accepts binary and ASCII STL and triangular OBJ with
 vertices, positive face indices and comments. Export OBJ without material

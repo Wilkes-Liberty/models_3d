@@ -25,12 +25,17 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   admin_label: new TranslatableMarkup('3D model from Media'),
   category: new TranslatableMarkup('Media'),
 )]
-final class ModelBlock extends BlockBase implements ContainerFactoryPluginInterface {
+class ModelBlock extends BlockBase implements ContainerFactoryPluginInterface {
+
+  /**
+   * Formats this placement can display.
+   */
+  protected const FORMATS = ['stl', 'obj', 'glb', 'gltf'];
 
   /**
    * Constructs the model block.
    */
-  public function __construct(
+  final public function __construct(
     array $configuration,
     $plugin_id,
     $plugin_definition,
@@ -84,7 +89,7 @@ final class ModelBlock extends BlockBase implements ContainerFactoryPluginInterf
       return AccessResult::forbidden()->addCacheableDependency($result);
     }
     $format = strtolower(pathinfo($file->getFilename(), PATHINFO_EXTENSION));
-    return $result->andIf(AccessResult::allowedIf(in_array($format, ['stl', 'obj'], TRUE)))
+    return $result->andIf(AccessResult::allowedIf(in_array($format, static::FORMATS, TRUE)))
       ->addCacheableDependency($file);
   }
 
@@ -104,7 +109,7 @@ final class ModelBlock extends BlockBase implements ContainerFactoryPluginInterf
       '#type' => 'entity_autocomplete',
       '#target_type' => 'media',
       '#title' => $this->t('3D model'),
-      '#description' => $this->t('Choose published media with a single STL or OBJ file as its source.'),
+      '#description' => $this->t('Choose published media with a single STL, OBJ, GLB or glTF file as its source.'),
       '#default_value' => $this->allowed($media, $this->account)->isAllowed() ? $media : NULL,
       '#required' => TRUE,
     ];
@@ -133,7 +138,7 @@ final class ModelBlock extends BlockBase implements ContainerFactoryPluginInterf
     $id = $form_state->getValue('model');
     $media = $id ? $this->manager->getStorage('media')->load($id) : NULL;
     if (!$this->allowed($media, $this->account)->isAllowed()) {
-      $form_state->setError($form['model'], $this->t('Choose published media with an accessible STL or OBJ file.'));
+      $form_state->setError($form['model'], $this->t('Choose published media with an accessible model of a supported type.'));
     }
   }
 

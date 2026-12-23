@@ -21,3 +21,19 @@ viewer-build:
     - test -s js/vendor/three.js
     - test -s js/vendor/STLLoader.js
     - test -s js/vendor/OBJLoader.js
+    - test -s js/vendor/model-viewer.js
+    - test -s js/vendor/vtk.js
+
+# Test the optional bridge against the same pinned ArcGIS release on both cores.
+phpunit:
+  before_script:
+    - |
+      revision=af113a67b7da94e235add6bd9e02fba7ec99dd9d
+      destination="$CI_PROJECT_DIR/$_WEB_ROOT/modules/contrib/arcgis"
+      mkdir -p "$destination"
+      curl --fail --silent --show-error --location --retry 3 \
+        "https://git.drupalcode.org/project/arcgis/-/archive/$revision/arcgis-$revision.tar.gz" \
+        --output /tmp/arcgis.tar.gz
+      tar -xzf /tmp/arcgis.tar.gz --strip-components=1 -C "$destination"
+      test -f "$destination/arcgis.info.yml"
+      mv tests/integration/SceneTest.php tests/src/Functional/

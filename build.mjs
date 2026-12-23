@@ -32,3 +32,23 @@ copyFileSync(
   'node_modules/@babylonjs/core/license.md',
   output + '/BABYLON-LICENSE.md',
 );
+
+await build({
+  entryPoints: ['js/vtk.mjs'],
+  bundle: true,
+  format: 'esm',
+  minify: true,
+  outfile: output + '/vtk.js',
+});
+copyFileSync(
+  'node_modules/@kitware/vtk.js/LICENSE',
+  output + '/VTK-LICENSE.txt',
+);
+copyFileSync(
+  'node_modules/@google/model-viewer/dist/model-viewer.min.js',
+  output + '/model-viewer.js',
+);
+copyFileSync(
+  'node_modules/@google/model-viewer/LICENSE',
+  output + '/MODEL-VIEWER-LICENSE.txt',
+);

@@ -19,6 +19,6 @@ final class ModelMeshConstraint extends SymfonyConstraint {
   /**
    * Message shown for an unsupported model.
    */
-  public string $message = 'Upload a complete STL or a triangular OBJ with only vertices and faces. Check for missing, invalid or collapsed triangles.';
+  public string $message = 'Upload a complete STL, a triangular OBJ or a self-contained GLB or glTF 2.0 model. Check for missing, invalid or collapsed triangles.';
 
 }

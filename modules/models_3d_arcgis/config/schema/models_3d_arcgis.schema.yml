@@ -1,0 +1,22 @@
+block.settings.models_3d_scene:
+  type: block.settings.models_3d_viewer
+  label: 'Georeferenced model'
+  mapping:
+    portal_id:
+      type: string
+      label: 'Scene identifier'
+    longitude:
+      type: float
+      label: 'Longitude'
+    latitude:
+      type: float
+      label: 'Latitude'
+    elevation:
+      type: float
+      label: 'Height above ground in meters'
+    height:
+      type: float
+      label: 'Model height in meters'
+    heading:
+      type: float
+      label: 'Heading in degrees'

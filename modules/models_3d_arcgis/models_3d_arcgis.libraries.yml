@@ -1,0 +1,7 @@
+scene:
+  js:
+    js/scene.js: {}
+  dependencies:
+    - arcgis/viewer
+    - models_3d/gltf
+    - core/once

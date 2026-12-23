@@ -12,3 +12,13 @@ wilkesliberty
 filesize
 seekable
 babylonjs
+arcgis
+gltf
+GLTF
+Gltf
+kitware
+Vversion
+Vsize
+Vlength
+Vtype
+wkid

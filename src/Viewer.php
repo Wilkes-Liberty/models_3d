@@ -18,12 +18,15 @@ final class Viewer {
     if (models_3d_babylon_path()) {
       $options['babylon'] = 'Babylon.js';
     }
+    if (models_3d_asset('vtk.js')) {
+      $options['vtk'] = 'VTK.js';
+    }
     return [
       '#type' => 'select',
       '#title' => t('Rendering library'),
       '#options' => $options,
       '#default_value' => isset($options[$selected]) ? $selected : 'three',
-      '#description' => t('Three.js uses normal shading. Babylon.js uses a lit surface. Both provide the same keyboard controls.'),
+      '#description' => t('Applies to STL and OBJ surfaces. GLB and glTF use Google model-viewer automatically.'),
       '#access' => count($options) > 1,
     ];
   }
@@ -32,8 +35,8 @@ final class Viewer {
    * Builds a viewer for a local URL after the caller has checked access.
    */
   public static function build(Url $url, string $format, string $title, string $alternative, ?int $triangles = NULL, string $loading = 'request', string $renderer = 'three'): array {
-    if ($url->isExternal() || !in_array($format, ['obj', 'stl'], TRUE)) {
-      throw new \InvalidArgumentException('Expected a local STL or OBJ resource.');
+    if ($url->isExternal() || !in_array($format, ['obj', 'stl', 'glb', 'gltf'], TRUE)) {
+      throw new \InvalidArgumentException('Expected a supported local model.');
     }
     $download = t('Download @name (@format)', [
       '@name' => $title,
@@ -69,10 +72,22 @@ final class Viewer {
       ];
     }
     // Existing placements continue to work if the optional bundle is removed.
-    $babylon = $renderer === 'babylon' ? models_3d_babylon_path() : NULL;
-    $build['#attributes']['data-renderer'] = $babylon ? 'babylon' : 'three';
-    if ($babylon) {
-      $build['#attached']['drupalSettings']['models3dBabylon'] = base_path() . $babylon;
+    $asset = match ($renderer) {
+      'babylon' => models_3d_babylon_path(),
+      'vtk' => models_3d_asset('vtk.js'),
+      default => NULL,
+    };
+    if (in_array($format, ['glb', 'gltf'], TRUE)) {
+      $renderer = 'google';
+      $asset = models_3d_asset('model-viewer.js');
+      $build['#attached']['library'][] = 'models_3d/gltf';
+    }
+    elseif (!$asset) {
+      $renderer = 'three';
+    }
+    $build['#attributes']['data-renderer'] = $renderer;
+    if ($asset) {
+      $build['#attached']['drupalSettings']['models3dEngines'][$renderer] = base_path() . $asset;
     }
     return $build;
   }

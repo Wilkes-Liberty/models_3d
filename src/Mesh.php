@@ -18,6 +18,9 @@ final class Mesh {
   public static function inspect($file, string $format): int {
     $size = fstat($file)['size'];
     self::check($size > 0 && $size <= 134217728 && rewind($file));
+    if (in_array($format, ['glb', 'gltf'], TRUE)) {
+      return Gltf::inspect($file, $size, $format === 'glb');
+    }
     if ($format === 'obj') {
       return self::obj($file);
     }

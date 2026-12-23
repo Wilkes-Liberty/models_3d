@@ -1,0 +1,13 @@
+<?php
+
+/**
+ * @file
+ * Makes georeferenced model placements discoverable.
+ */
+
+/**
+ * Implements hook_visualizations_info().
+ */
+function models_3d_arcgis_visualizations_info(): array {
+  return ['models_3d_scene' => []];
+}

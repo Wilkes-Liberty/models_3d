@@ -66,7 +66,7 @@ final class ModelFormatter extends FileFormatterBase {
     foreach ($this->getEntitiesToView($items, $langcode) as $delta => $file) {
       $format = strtolower(pathinfo($file->getFilename(), PATHINFO_EXTENSION));
       $url = $this->urls->generate($file->getFileUri());
-      if (!$url->isExternal() && in_array($format, ['stl', 'obj'], TRUE)) {
+      if (!$url->isExternal() && in_array($format, ['stl', 'obj', 'glb', 'gltf'], TRUE)) {
         $elements[$delta] = Viewer::build($url, $format, $file->getFilename(), (string) $items[$delta]->get('description')->getValue(), renderer: $this->getSetting('renderer'));
       }
     }

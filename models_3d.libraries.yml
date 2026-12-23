@@ -8,3 +8,9 @@ viewer:
     - core/drupal
     - core/drupalSettings
     - core/once
+
+gltf:
+  js:
+    js/gltf.js: {}
+  dependencies:
+    - core/drupal

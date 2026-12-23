@@ -1,0 +1,8 @@
+name: 3D Models for ArcGIS
+description: Place a published GLB or glTF model in an approved ArcGIS scene.
+type: module
+package: Media
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - models_3d:models_3d
+  - arcgis:arcgis
