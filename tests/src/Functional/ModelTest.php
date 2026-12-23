@@ -87,6 +87,7 @@ final class ModelTest extends BrowserTestBase {
       'media_uuid' => $media->uuid(),
       'alternative' => 'One <em>flat</em> triangle.',
       'loading' => 'immediate',
+      'renderer' => 'babylon',
     ]);
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->load('anonymous')->revokePermission('view media')->save();
@@ -95,6 +96,9 @@ final class ModelTest extends BrowserTestBase {
     $this->drupalLogin($this->drupalCreateUser(['view media']));
     $this->drupalGet('user');
     $this->assertSession()->elementExists('css', '.models-3d[data-format="obj"][data-loading="immediate"]');
+    // Sites that host only Three.js retain a working viewer.
+    $renderer = models_3d_babylon_path() ? 'babylon' : 'three';
+    $this->assertSession()->elementExists('css', '.models-3d[data-renderer="' . $renderer . '"]');
     $this->assertSession()->responseContains('One &lt;em&gt;flat&lt;/em&gt; triangle.');
     $this->assertSession()->linkExists('Download shape.obj (OBJ)');
     $media->setUnpublished()->save();

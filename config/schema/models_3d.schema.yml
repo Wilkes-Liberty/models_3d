@@ -8,6 +8,9 @@ block.settings.models_3d_viewer:
     alternative:
       type: label
       label: 'Text alternative'
+    renderer:
+      type: string
+      label: 'Rendering library'
     loading:
       type: string
       label: 'Loading policy'
@@ -15,3 +18,11 @@ block.settings.models_3d_viewer:
 field.widget.settings.models_3d_upload:
   type: field.widget.settings.file_generic
   label: '3D model upload'
+
+field.formatter.settings.models_3d_viewer:
+  type: mapping
+  label: '3D model viewer'
+  mapping:
+    renderer:
+      type: string
+      label: 'Rendering library'

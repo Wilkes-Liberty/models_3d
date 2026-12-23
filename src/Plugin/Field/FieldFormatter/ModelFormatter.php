@@ -7,6 +7,7 @@ use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\file\Plugin\Field\FieldFormatter\FileFormatterBase;
 use Drupal\models_3d\Viewer;
+use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\File\FileUrlGeneratorInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -37,6 +38,28 @@ final class ModelFormatter extends FileFormatterBase {
   /**
    * {@inheritdoc}
    */
+  public static function defaultSettings(): array {
+    return ['renderer' => 'three'] + parent::defaultSettings();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function settingsForm(array $form, FormStateInterface $form_state): array {
+    return ['renderer' => Viewer::rendererElement($this->getSetting('renderer'))];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function settingsSummary(): array {
+    $element = Viewer::rendererElement($this->getSetting('renderer'));
+    return [$element['#options'][$element['#default_value']]];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function viewElements(FieldItemListInterface $items, $langcode): array {
     $elements = [];
     /** @var \Drupal\file\FileInterface $file */
@@ -44,7 +67,7 @@ final class ModelFormatter extends FileFormatterBase {
       $format = strtolower(pathinfo($file->getFilename(), PATHINFO_EXTENSION));
       $url = $this->urls->generate($file->getFileUri());
       if (!$url->isExternal() && in_array($format, ['stl', 'obj'], TRUE)) {
-        $elements[$delta] = Viewer::build($url, $format, $file->getFilename(), (string) $items[$delta]->get('description')->getValue());
+        $elements[$delta] = Viewer::build($url, $format, $file->getFilename(), (string) $items[$delta]->get('description')->getValue(), renderer: $this->getSetting('renderer'));
       }
     }
     return $elements;

@@ -1,7 +1,7 @@
 # 3D Models
 
 I use this module to display local STL and OBJ files in Drupal File fields
-and place published Media in Layout Builder. The viewer uses Three.js.
+and place published Media in Layout Builder. The default viewer uses Three.js. Babylon.js is also available.
 Descriptions and downloads work without JavaScript or WebGL.
 
 ## Install
@@ -14,12 +14,22 @@ In the module directory, build the local viewer during deployment.
     npm ci --ignore-scripts
     npm run build
 
-Deploy js/vendor with the module, including LICENSE.txt. Do not deploy
-node_modules. This build copies the pinned Three.js ES modules and rewrites
-the loader imports to local paths. No third-party hosting or import map is
+Deploy js/vendor with the module, including LICENSE.txt and BABYLON-LICENSE.md. Do not deploy
+node_modules. The build copies the pinned Three.js ES modules, rewrites their
+imports to local paths and bundles Babylon.js separately with esbuild.
+Each placement loads only its selected rendering library. No third-party hosting or import map is
 required. Sites that already provide these files can implement
 hook_models_3d_library_path_alter() instead. Check Reports → Status report
 for missing assets. Clear Drupal caches after changing the library path.
+
+## Choose a renderer
+
+The File formatter settings and Media block offer a rendering library
+selector when js/vendor/babylon.js is installed. Choose Three.js for
+orientation-based surface colors or Babylon.js for a lit surface. Both
+use the same STL and OBJ uploads, keyboard controls and text alternative.
+The renderer never changes the download. When the Babylon.js bundle is
+absent, placements use Three.js. Rebuild caches after changing assets.
 
 ## Configure a model
 

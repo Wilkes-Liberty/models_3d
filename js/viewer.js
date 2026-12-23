@@ -1,5 +1,59 @@
 (function modelsViewer(Drupal, once, settings) {
   const viewers = new WeakMap();
+  // Each renderer returns a draw function with the same camera controls.
+  async function threeView(canvas, data, format, signal) {
+    const path = settings.models3dPath;
+    const [THREE, loader] = await Promise.all([
+      import(`${path}three.js`),
+      import(path + (format === 'obj' ? 'OBJLoader.js' : 'STLLoader.js')),
+    ]);
+    signal.throwIfAborted();
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 100);
+    const surface = new THREE.MeshNormalMaterial({
+      side: THREE.DoubleSide,
+    });
+
+    signal.addEventListener('abort', () => {
+      scene.traverse((node) => node.geometry?.dispose());
+      surface.dispose();
+
+      renderer.dispose();
+    });
+    const model =
+      format === 'obj'
+        ? new loader.OBJLoader().parse(new TextDecoder().decode(data))
+        : new THREE.Mesh(new loader.STLLoader().parse(data), surface);
+    model.traverse((node) => {
+      if (node.isMesh && node.material !== surface) {
+        [node.material].flat().forEach((material) => material.dispose());
+        node.material = surface;
+      }
+    });
+    const sphere = new THREE.Box3()
+      .setFromObject(model)
+      .getBoundingSphere(new THREE.Sphere());
+    if (!Number.isFinite(sphere.radius) || sphere.radius <= 0) {
+      throw new Error('Invalid model bounds');
+    }
+    model.position.copy(sphere.center).negate();
+    const pivot = new THREE.Group();
+    pivot.add(model);
+    pivot.scale.setScalar(1 / sphere.radius);
+    scene.add(pivot);
+    scene.background = new THREE.Color(0xf1f3f6);
+
+    return (width, height, view) => {
+      pivot.rotation.set(view.x, view.y, 0);
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.position.z = 3 / view.zoom;
+      camera.position.x = view.pan;
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+    };
+  }
   function attachViewer(root) {
     const lifetime = new AbortController();
     viewers.set(root, lifetime);
@@ -30,13 +84,12 @@
       start.dataset.busy = 'true';
       status.textContent = Drupal.t('Loading model…');
       try {
-        const path = settings.models3dPath;
-        const [THREE, loader, response] = await Promise.all([
-          import(`${path}three.js`),
-          import(
-            path +
-              (root.dataset.format === 'obj' ? 'OBJLoader.js' : 'STLLoader.js')
-          ),
+        const [createView, response] = await Promise.all([
+          root.dataset.renderer === 'babylon'
+            ? import(settings.models3dBabylon).then(
+                (module) => module.createView,
+              )
+            : threeView,
           fetch(root.querySelector('.models-3d__download').href, {
             signal: attempt.signal,
             mode: 'same-origin',
@@ -54,66 +107,32 @@
         if (!data.byteLength || data.byteLength > 134217728) {
           throw new Error('Invalid model size');
         }
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
-        const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 100);
-        const surface = new THREE.MeshNormalMaterial({
-          side: THREE.DoubleSide,
-        });
-        let observer;
-        attempt.signal.addEventListener('abort', () => {
-          observer?.disconnect();
-          scene.traverse((node) => node.geometry?.dispose());
-          surface.dispose();
-          renderer.domElement.remove();
-          renderer.dispose();
-        });
-        const model =
-          root.dataset.format === 'obj'
-            ? new loader.OBJLoader().parse(new TextDecoder().decode(data))
-            : new THREE.Mesh(new loader.STLLoader().parse(data), surface);
-        model.traverse((node) => {
-          if (node.isMesh && node.material !== surface) {
-            [node.material].flat().forEach((material) => material.dispose());
-            node.material = surface;
-          }
-        });
-        const sphere = new THREE.Box3()
-          .setFromObject(model)
-          .getBoundingSphere(new THREE.Sphere());
-        if (!Number.isFinite(sphere.radius) || sphere.radius <= 0) {
-          throw new Error('Invalid model bounds');
-        }
-        model.position.copy(sphere.center).negate();
-        const pivot = new THREE.Group();
-        pivot.add(model);
-        pivot.scale.setScalar(1 / sphere.radius);
-        scene.add(pivot);
-        scene.background = new THREE.Color(0xf1f3f6);
-        const canvas = renderer.domElement;
+        const canvas = document.createElement('canvas');
+        const render = await createView(
+          canvas,
+          data,
+          root.dataset.format,
+          attempt.signal,
+        );
+        attempt.signal.throwIfAborted();
+        attempt.signal.addEventListener('abort', () => canvas.remove());
         canvas.setAttribute('aria-hidden', 'true');
         canvas.style.width = '100%';
         canvas.style.display = 'block';
         panel.insertBefore(canvas, start);
-        let zoom = 1;
-        let pan = 0;
+        const view = { x: 0, y: 0, zoom: 1, pan: 0 };
         const draw = () => {
           const width = Math.max(1, panel.clientWidth);
-          const height = Math.min(width, 480);
-          renderer.setSize(width, height, false);
-          camera.aspect = width / height;
-          camera.position.z = 3 / zoom;
-          camera.position.x = pan;
-          camera.updateProjectionMatrix();
-          renderer.render(scene, camera);
+          render(width, Math.min(width, 480), view);
         };
-        observer = new ResizeObserver(draw);
+        const observer = new ResizeObserver(draw);
+        attempt.signal.addEventListener('abort', () => observer.disconnect());
         observer.observe(panel);
         draw();
         const moveFocus = document.activeElement === start;
         start.hidden = true;
         const rotate = (axis, angle) => () => {
-          pivot.rotation[axis] += angle;
+          view[axis] += angle;
           draw();
         };
         const left = button(Drupal.t('Rotate left'), rotate('y', -0.25));
@@ -121,25 +140,26 @@
         button(Drupal.t('Tilt up'), rotate('x', -0.25));
         button(Drupal.t('Tilt down'), rotate('x', 0.25));
         button(Drupal.t('Zoom in'), () => {
-          zoom = Math.min(2, zoom * 1.2);
+          view.zoom = Math.min(2, view.zoom * 1.2);
           draw();
         });
         button(Drupal.t('Zoom out'), () => {
-          zoom = Math.max(0.5, zoom / 1.2);
+          view.zoom = Math.max(0.5, view.zoom / 1.2);
           draw();
         });
         button(Drupal.t('Pan left'), () => {
-          pan = Math.max(-0.75, pan - 0.15);
+          view.pan = Math.max(-0.75, view.pan - 0.15);
           draw();
         });
         button(Drupal.t('Pan right'), () => {
-          pan = Math.min(0.75, pan + 0.15);
+          view.pan = Math.min(0.75, view.pan + 0.15);
           draw();
         });
         button(Drupal.t('Reset view'), () => {
-          pivot.rotation.set(0, 0, 0);
-          zoom = 1;
-          pan = 0;
+          view.x = 0;
+          view.y = 0;
+          view.zoom = 1;
+          view.pan = 0;
           draw();
         });
         status.textContent = Drupal.t(

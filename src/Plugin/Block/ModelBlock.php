@@ -14,6 +14,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\media\MediaInterface;
 use Drupal\file\FileInterface;
+use Drupal\models_3d\Viewer;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -114,6 +115,7 @@ final class ModelBlock extends BlockBase implements ContainerFactoryPluginInterf
       '#default_value' => $this->configuration['alternative'] ?? '',
       '#required' => TRUE,
     ];
+    $form['renderer'] = Viewer::rendererElement($this->configuration['renderer'] ?? 'three');
     $form['loading'] = [
       '#type' => 'select',
       '#title' => $this->t('Load the model'),
@@ -142,6 +144,7 @@ final class ModelBlock extends BlockBase implements ContainerFactoryPluginInterf
     $media = $this->manager->getStorage('media')->load($form_state->getValue('model'));
     $this->configuration['media_uuid'] = $media->uuid();
     $this->configuration['alternative'] = trim($form_state->getValue('alternative'));
+    $this->configuration['renderer'] = $form_state->getValue('renderer') ?? 'three';
     $this->configuration['loading'] = $form_state->getValue('loading');
   }
 
@@ -160,7 +163,11 @@ final class ModelBlock extends BlockBase implements ContainerFactoryPluginInterf
       return $build + ['preview' => ['#plain_text' => $media->label()]];
     }
     $field = $media->get($media->getSource()->getConfiguration()['source_field']);
-    $build['model'] = $field->view(['type' => 'models_3d_viewer', 'label' => 'hidden']);
+    $build['model'] = $field->view([
+      'type' => 'models_3d_viewer',
+      'label' => 'hidden',
+      'settings' => ['renderer' => $this->configuration['renderer'] ?? 'three'],
+    ]);
     if (isset($build['model'][0]['description'])) {
       $item = &$build['model'][0];
       $item['description']['text']['#plain_text'] = $this->configuration['alternative'] ?? '';

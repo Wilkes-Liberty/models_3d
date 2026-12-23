@@ -44,3 +44,12 @@ function models_3d_runtime_requirements(): array {
     ],
   ];
 }
+
+/**
+ * Finds the optional local Babylon.js bundle independently of Three.js.
+ */
+function models_3d_babylon_path(): ?string {
+  $path = \Drupal::service('extension.list.module')->getPath('models_3d') . '/js/vendor/babylon.js';
+  $file = \Drupal::root() . '/' . $path;
+  return is_readable($file) && filesize($file) ? $path : NULL;
+}

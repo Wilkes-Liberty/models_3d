@@ -10,3 +10,14 @@ variables:
   OPT_IN_TEST_PREVIOUS_MAJOR: '1'
   _AUTORUN_PREVIOUS_MAJOR: 'all'
   CORE_PREVIOUS_PHP_MIN: '8.3'
+
+viewer-build:
+  stage: build
+  image: node:22-bookworm-slim
+  script:
+    - npm ci --ignore-scripts --no-fund --no-audit
+    - npm run build
+    - test -s js/vendor/babylon.js
+    - test -s js/vendor/three.js
+    - test -s js/vendor/STLLoader.js
+    - test -s js/vendor/OBJLoader.js

@@ -11,3 +11,4 @@ nonfinite
 wilkesliberty
 filesize
 seekable
+babylonjs
