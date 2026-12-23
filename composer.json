@@ -1,0 +1,14 @@
+{
+    "name": "drupal/models_3d",
+    "description": "Validate and display STL and OBJ models with Drupal File, Media and Layout Builder.",
+    "type": "drupal-module",
+    "license": "GPL-2.0-or-later",
+    "homepage": "https://www.drupal.org/project/models_3d",
+    "authors": [
+        {"name": "Jeremy Michael Cerda", "homepage": "https://www.drupal.org/u/jmcerda"},
+        {"name": "Wilkes & Liberty, LLC", "homepage": "https://wilkesliberty.com"}
+    ],
+    "require": {
+        "drupal/core": "^10.3 || ^11"
+    }
+}

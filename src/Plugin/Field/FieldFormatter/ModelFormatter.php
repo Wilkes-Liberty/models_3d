@@ -1,0 +1,53 @@
+<?php
+
+namespace Drupal\models_3d\Plugin\Field\FieldFormatter;
+
+use Drupal\Core\Field\Attribute\FieldFormatter;
+use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\file\Plugin\Field\FieldFormatter\FileFormatterBase;
+use Drupal\models_3d\Viewer;
+use Drupal\Core\File\FileUrlGeneratorInterface;
+use Symfony\Component\DependencyInjection\ContainerInterface;
+
+/**
+ * Displays local file references with Drupal's normal file access checks.
+ */
+#[FieldFormatter(
+  id: 'models_3d_viewer',
+  label: new TranslatableMarkup('3D model viewer'),
+  field_types: ['file'],
+)]
+final class ModelFormatter extends FileFormatterBase {
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    $plugin = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $plugin->urls = $container->get('file_url_generator');
+    return $plugin;
+  }
+
+  /**
+   * Generates base-path aware local links.
+   */
+  protected FileUrlGeneratorInterface $urls;
+
+  /**
+   * {@inheritdoc}
+   */
+  public function viewElements(FieldItemListInterface $items, $langcode): array {
+    $elements = [];
+    /** @var \Drupal\file\FileInterface $file */
+    foreach ($this->getEntitiesToView($items, $langcode) as $delta => $file) {
+      $format = strtolower(pathinfo($file->getFilename(), PATHINFO_EXTENSION));
+      $url = $this->urls->generate($file->getFileUri());
+      if (!$url->isExternal() && in_array($format, ['stl', 'obj'], TRUE)) {
+        $elements[$delta] = Viewer::build($url, $format, $file->getFilename(), (string) $items[$delta]->get('description')->getValue());
+      }
+    }
+    return $elements;
+  }
+
+}

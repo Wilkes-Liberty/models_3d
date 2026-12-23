@@ -1,0 +1,31 @@
+.models-3d {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.models-3d canvas {
+  display: block;
+  width: 100%;
+  margin-block: 0.75rem;
+  touch-action: pan-y;
+}
+
+.models-3d button {
+  min-height: 2.75rem;
+  margin: 0 0.4rem 0.5rem 0;
+  padding: 0.4rem 0.75rem;
+  cursor: pointer;
+}
+
+.models-3d button:focus-visible,
+.models-3d a:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+.models-3d__download {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-block: 0.5rem;
+}

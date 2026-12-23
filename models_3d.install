@@ -1,0 +1,14 @@
+<?php
+
+/**
+ * @file
+ * Reports viewer asset availability on earlier versions of Drupal.
+ */
+
+/**
+ * Implements hook_requirements().
+ */
+#[\Drupal\Core\Hook\Attribute\LegacyRequirementsHook]
+function models_3d_requirements($phase): array {
+  return $phase === 'runtime' ? models_3d_runtime_requirements() : [];
+}

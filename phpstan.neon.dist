@@ -1,0 +1,20 @@
+parameters:
+  level: 5
+  paths:
+    - src
+    - tests
+    - models_3d.module
+    - models_3d.install
+  ignoreErrors:
+    # Drupal 10 runs PHPUnit 9, which predates the process isolation attribute.
+    -
+      identifier: attribute.notFound
+      message: '#PHPUnit.*(RunTestsInSeparateProcesses|Group)#'
+      path: tests/*
+      reportUnmatched: false
+    # Only Drupal 11.3 and later provide this requirements attribute.
+    -
+      identifier: attribute.notFound
+      message: '#LegacyRequirementsHook#'
+      path: models_3d.install
+      reportUnmatched: false

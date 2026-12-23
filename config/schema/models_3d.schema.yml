@@ -1,0 +1,17 @@
+block.settings.models_3d_viewer:
+  type: block_settings
+  label: '3D model'
+  mapping:
+    media_uuid:
+      type: string
+      label: 'Media UUID'
+    alternative:
+      type: label
+      label: 'Text alternative'
+    loading:
+      type: string
+      label: 'Loading policy'
+
+field.widget.settings.models_3d_upload:
+  type: field.widget.settings.file_generic
+  label: '3D model upload'

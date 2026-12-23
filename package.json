@@ -1,0 +1,7 @@
+{
+  "name": "models-3d",
+  "private": true,
+  "license": "GPL-2.0-or-later",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "three": "0.180.0" }
+}

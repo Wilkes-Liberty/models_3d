@@ -1,0 +1,46 @@
+<?php
+
+/**
+ * @file
+ * Integrates model placements with the optional visualization catalog.
+ */
+
+/**
+ * Implements hook_visualizations_info().
+ */
+function models_3d_visualizations_info(): array {
+  // Discover placements without enumerating restricted Media in the catalog.
+  return ['models_3d_viewer' => []];
+}
+
+/**
+ * Returns the directory containing the shared ES modules, relative to Drupal.
+ */
+function models_3d_library_path(): string {
+  $path = \Drupal::service('extension.list.module')->getPath('models_3d') . '/js/vendor/';
+  \Drupal::moduleHandler()->alter('models_3d_library_path', $path);
+  return $path;
+}
+
+/**
+ * Implements hook_runtime_requirements().
+ */
+function models_3d_runtime_requirements(): array {
+  $directory = \Drupal::root() . '/' . models_3d_library_path();
+  $missing = [];
+  foreach (['three.js', 'three.core.min.js', 'OBJLoader.js', 'STLLoader.js'] as $asset) {
+    if (!is_readable($directory . $asset) || !filesize($directory . $asset)) {
+      $missing[] = $asset;
+    }
+  }
+  $severity = $missing ? 1 : 0;
+  $enum = 'Drupal\Core\Extension\Requirement\RequirementSeverity';
+  return [
+    'models_3d_assets' => [
+      'title' => t('3D Models viewer libraries'),
+      'value' => $missing ? t('Missing files: @files', ['@files' => implode(', ', $missing)]) : t('Available'),
+      'severity' => enum_exists($enum) ? $enum::from($severity) : $severity,
+      'description' => $missing ? t('Run npm ci and npm run build in the module directory and deploy the generated files. Downloads and text descriptions remain available.') : '',
+    ],
+  ];
+}

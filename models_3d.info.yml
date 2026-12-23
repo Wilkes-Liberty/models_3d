@@ -1,0 +1,8 @@
+name: 3D Models
+description: Validates and displays interactive STL and OBJ models on file fields and in blocks.
+type: module
+package: Media
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - drupal:file
+  - drupal:media
