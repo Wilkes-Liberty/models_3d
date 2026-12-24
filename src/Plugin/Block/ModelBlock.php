@@ -137,7 +137,7 @@ class ModelBlock extends BlockBase implements ContainerFactoryPluginInterface {
       '#title' => $this->t('Load the model'),
       '#options' => ['request' => $this->t('When requested'), 'immediate' => $this->t('When the page opens')],
       '#default_value' => $this->configuration['loading'] ?? 'request',
-      '#description' => $this->t('Loading on request saves bandwidth for large files.'),
+      '#description' => $this->t('Choose When requested for large files. When the page opens starts the download immediately, even if the visitor never uses the model.'),
     ];
     return $form;
   }

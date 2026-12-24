@@ -77,13 +77,13 @@ final class SceneBlock extends ModelBlock {
         $this->t('Longitude'),
         -180,
         180,
-        $this->t('WGS84 decimal degrees. Use negative values west of Greenwich.'),
+        $this->t('Enter WGS84 decimal degrees from -180 to 180. Use negative values west of Greenwich.'),
       ],
       'latitude' => [
         $this->t('Latitude'),
         -90,
         90,
-        $this->t('WGS84 decimal degrees. Use negative values south of the equator.'),
+        $this->t('Enter WGS84 decimal degrees from -90 to 90. Use negative values south of the equator.'),
       ],
       'elevation' => [
         $this->t('Base above ground (meters)'),
@@ -101,7 +101,7 @@ final class SceneBlock extends ModelBlock {
         $this->t('Heading (degrees)'),
         0,
         360,
-        $this->t('Clockwise from north. Use zero for north.'),
+        $this->t('Enter 0 to 360 degrees clockwise from north. Use 0 for north or 90 for east.'),
       ],
     ];
   }

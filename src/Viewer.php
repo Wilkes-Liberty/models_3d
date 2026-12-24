@@ -26,7 +26,7 @@ final class Viewer {
       '#title' => t('Rendering library'),
       '#options' => $options,
       '#default_value' => isset($options[$selected]) ? $selected : 'three',
-      '#description' => t('Applies to STL and OBJ surfaces. GLB and glTF use Google model-viewer automatically.'),
+      '#description' => t('Use Three.js for the default STL or OBJ view. Preview the model before switching libraries. GLB and glTF always use Google model-viewer.'),
       '#access' => count($options) > 1,
     ];
   }
