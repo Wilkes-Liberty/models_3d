@@ -53,6 +53,13 @@ final class Viewer {
       ],
       'title' => ['#type' => 'html_tag', '#tag' => 'strong', '#value' => Html::escape($title)],
       'description' => ['#type' => 'container', 'text' => ['#plain_text' => $alternative]],
+      'instructions' => [
+        '#type' => 'details',
+        '#title' => t('How to explore this model'),
+        'text' => [
+          '#plain_text' => t('Use Tab to reach the controls and Enter or Space to activate them. Rotate or tilt to see another angle. Zoom to examine details. Reset view returns to the starting position. The download keeps the original model unchanged.'),
+        ],
+      ],
       'download' => [
         '#type' => 'link',
         '#url' => $url,

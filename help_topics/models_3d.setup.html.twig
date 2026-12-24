@@ -1,0 +1,23 @@
+---
+label: 'Publishing an accessible 3D model'
+top_level: true
+---
+{% set destination %}{% trans %}Status report{% endtrans %}{% endset %}
+<p>{% trans %}Open each step as you work. Use the link below the steps to check your setup if you have access.{% endtrans %}</p>
+<details open>
+  <summary>{% trans %}1. Prepare the viewer{% endtrans %}</summary>
+  <p>{% trans %}Ask the deployment team to build and deploy the local viewer libraries using the module README. Check the status report below before uploading.{% endtrans %}</p>
+</details>
+<details>
+  <summary>{% trans %}2. Set up storage{% endtrans %}</summary>
+  <p>{% trans %}Create a File field and allow only the model formats you intend to accept. Choose the 3D model formatter. For Layout Builder, prepare published Media with one supported source file.{% endtrans %}</p>
+</details>
+<details>
+  <summary>{% trans %}3. Describe the model{% endtrans %}</summary>
+  <p>{% trans %}Upload a supported STL, OBJ, GLB or self-contained glTF file. Explain the shape, scale and important features. Include measurement units and a source readers can verify.{% endtrans %}</p>
+</details>
+<details>
+  <summary>{% trans %}4. Test the controls{% endtrans %}</summary>
+  <p>{% trans %}Open the saved page. Use Tab to reach the controls and Enter or Space to activate them. Check rotation, zoom, reset, the description and the original download. Test the text alternative without JavaScript.{% endtrans %}</p>
+</details>
+<p>{{ help_route_link(destination, 'system.status') }}</p>

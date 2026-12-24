@@ -4,6 +4,12 @@ I use this module to display local STL, OBJ, GLB and glTF files in Drupal File f
 and place published Media in Layout Builder. The default surface viewer uses Three.js.
 Descriptions and downloads work without JavaScript or WebGL.
 
+## Site builder walkthrough
+
+With core Help enabled, open **Help → Publishing an accessible 3D model**
+(`/admin/help/topic/models_3d.setup`). The walkthrough explains setup,
+access and verification. The instructions below also work without Help.
+
 ## Install
 
 Use Drupal 10.3 or later in the 10.x series, or Drupal 11. Enable 3D Models
