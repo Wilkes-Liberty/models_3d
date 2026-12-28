@@ -1,2 +1,7 @@
 node_modules/
 js/vendor/
+.npm-verify-cache/
+tests/playwright/node_modules/
+tests/playwright/test-results/
+tests/playwright/playwright-report/
+tests/playwright/.cache/

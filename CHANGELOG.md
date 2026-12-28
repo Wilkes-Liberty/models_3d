@@ -7,7 +7,13 @@ collapsed triangles, malformed glTF, unsupported variants and external
 resources without echoing file contents. A refused upload leaves the original
 bytes unchanged. Sidecar glTF stays on the staged package API. Viewer assets
 record lockfile versions in `js/vendor/NOTICE.txt` and can be rebuilt twice
-from `package-lock.json` with `npm run verify-assets`. Display access is
+from `package-lock.json` with `npm run verify-assets`. `VERIFY_OFFLINE=1`
+rebuilds from a populated local npm cache with the registry refused.
+Headless Chromium checks Three.js, Babylon.js, VTK.js and model-viewer under
+a production-like Content-Security-Policy that allows local blob URLs.
+Keyboard navigation at 320 pixels, reduced motion and French control labels
+are covered. Layout Builder and Views UI can place the Media block and
+formatter. Display access is
 rechecked for the formatter, Media block and private files after a file
 replacement, field restriction or withdrawal. Renderers announce which engine
 is in use and keep a text alternative when a bundle is missing. Keyboard

@@ -25,7 +25,9 @@ Keep credentials, user data and private site details out of reports.
    vendor/bin/phpunit -c web/core/phpunit.xml.dist "$module/tests/src"
    vendor/bin/phpunit -c web/core/phpunit.xml.dist "$module/modules"
    npm --prefix "$module" test
-   npm --prefix "$module" run verify-assets
+   VERIFY_OFFLINE=1 npm --prefix "$module" run verify-assets
+   npm --prefix "$module/tests/playwright" ci
+   npm --prefix "$module/tests/playwright" test
    ```
 
 4. Open a pull request against `1.x`. Link the Drupal.org issue, explain
