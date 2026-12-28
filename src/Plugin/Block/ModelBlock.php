@@ -119,7 +119,7 @@ class ModelBlock extends BlockBase implements ContainerFactoryPluginInterface {
     $id = $form_state->getValue('model');
     $media = $id ? $this->manager->getStorage('media')->load($id) : NULL;
     if (!ModelMedia::inspect($media, $this->account, static::FORMATS)['access']->isAllowed()) {
-      $form_state->setError($form['model'], $this->t('Choose published media with an accessible model of a supported type.'));
+      $form_state->setErrorByName(implode('][', $form['model']['#parents'] ?? ['model']), $this->t('Choose published media with an accessible model of a supported type.'));
     }
   }
 

@@ -26,6 +26,7 @@ final class ModelUploadForm extends FormBase {
     $form['model'] = [
       '#type' => 'managed_file',
       '#title' => $this->t('Model'),
+      '#description' => $this->t('Upload a complete STL, a triangular OBJ, or a self-contained GLB or glTF 2.0 model.'),
       '#upload_location' => 'public://models-3d-form-test',
       '#upload_validators' => [
         'FileExtension' => ['extensions' => 'obj stl glb gltf'],

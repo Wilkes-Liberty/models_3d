@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="models_3d">
+  <description>PHP_CodeSniffer configuration for 3D Models.</description>
+  <file>.</file>
+  <exclude-pattern>*/node_modules/*</exclude-pattern>
+  <exclude-pattern>*/js/vendor/*</exclude-pattern>
+  <exclude-pattern>*/vendor/*</exclude-pattern>
+  <arg name="extensions" value="php,module,inc,install,test,profile,theme,yml"/>
+  <arg name="colors"/>
+  <arg value="s"/>
+  <config name="drupal_core_version" value="11"/>
+  <rule ref="Drupal"/>
+  <rule ref="DrupalPractice"/>
+</ruleset>

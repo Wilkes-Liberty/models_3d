@@ -24,6 +24,8 @@ viewer-build:
     - test -s js/vendor/OBJLoader.js
     - test -s js/vendor/model-viewer.js
     - test -s js/vendor/vtk.js
+    - test -s js/vendor/decoders/draco/draco_decoder.wasm
+    - test -s js/vendor/decoders/basis/basis_transcoder.wasm
 
 # Test the optional bridge against the same pinned ArcGIS release on both cores.
 phpunit:

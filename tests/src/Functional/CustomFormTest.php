@@ -42,6 +42,7 @@ final class CustomFormTest extends BrowserTestBase {
     file_put_contents($invalid, "f 1 2 3\n");
     $this->drupalGet('models-3d-form-test/upload');
     $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->pageTextContains('Upload a complete STL, a triangular OBJ, or a self-contained GLB or glTF 2.0 model.');
     $this->getSession()->getPage()->attachFileToField('files[model]', $invalid);
     $this->getSession()->getPage()->pressButton('Save model');
     $this->assertSession()->pageTextContains('A face refers to a missing vertex');

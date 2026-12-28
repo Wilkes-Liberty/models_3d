@@ -24,6 +24,10 @@
     document.documentElement.lang = lang;
 
     drupalSettings.models3dPath = '/js/vendor/';
+    drupalSettings.models3dDecoders = {
+      draco: '/js/vendor/decoders/draco/',
+      ktx2: '/js/vendor/decoders/basis/',
+    };
     drupalSettings.models3dEngines = {};
     if (missing !== 'babylon') {
       drupalSettings.models3dEngines.babylon = '/js/vendor/babylon.js';

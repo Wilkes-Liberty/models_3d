@@ -57,6 +57,11 @@
   async function googleView(element, source, root, modulePath, signal) {
     if (!customElements.get('model-viewer')) {
       if (!modulePath) throw new Error('Missing local viewer');
+      const decoders = settings.models3dDecoders || {};
+      self.ModelViewerElement = Object.assign(self.ModelViewerElement || {}, {
+        ...(decoders.draco ? { dracoDecoderLocation: decoders.draco } : {}),
+        ...(decoders.ktx2 ? { ktx2TranscoderLocation: decoders.ktx2 } : {}),
+      });
       await import(modulePath);
     }
     signal.throwIfAborted();

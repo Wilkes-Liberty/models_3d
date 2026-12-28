@@ -69,7 +69,10 @@ final class Viewer {
       ],
       '#attached' => [
         'library' => ['models_3d/viewer'],
-        'drupalSettings' => ['models3dPath' => base_path() . models_3d_library_path()],
+        'drupalSettings' => [
+          'models3dPath' => base_path() . models_3d_library_path(),
+          'models3dDecoders' => self::decoderSettings(),
+        ],
       ],
     ];
     if ($triangles !== NULL) {
@@ -123,6 +126,28 @@ final class Viewer {
       ];
     }
     return $build;
+  }
+
+  /**
+   * Returns local decoder directories when the build deployed them.
+   *
+   * @return array{draco?: string, ktx2?: string}
+   *   Trailing-slash URLs relative to the site base path.
+   */
+  private static function decoderSettings(): array {
+    $directory = models_3d_library_path();
+    $root = \Drupal::root();
+    $decoders = [];
+    foreach ([
+      'draco' => 'decoders/draco/draco_decoder.wasm',
+      'ktx2' => 'decoders/basis/basis_transcoder.wasm',
+    ] as $key => $file) {
+      $path = $directory . $file;
+      if (is_readable($root . '/' . $path) && filesize($root . '/' . $path)) {
+        $decoders[$key] = base_path() . dirname($path) . '/';
+      }
+    }
+    return $decoders;
   }
 
 }

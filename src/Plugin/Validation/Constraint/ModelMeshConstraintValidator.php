@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\models_3d\Plugin\Validation\Constraint;
 
 use Drupal\file\FileInterface;
@@ -27,7 +29,7 @@ final class ModelMeshConstraintValidator extends ConstraintValidator {
     }
     $handle = fopen($value->getFileUri(), 'rb');
     if (!$handle) {
-      $this->context->addViolation($constraint->message);
+      $this->reject($constraint->message);
       return;
     }
     $format = strtolower(pathinfo($value->getFilename(), PATHINFO_EXTENSION));
@@ -35,10 +37,10 @@ final class ModelMeshConstraintValidator extends ConstraintValidator {
       Mesh::inspect($handle, $format);
     }
     catch (MissingResourceException) {
-      $this->context->addViolation($constraint->missingMessage);
+      $this->reject($constraint->missingMessage);
     }
     catch (ModelInspectionException $exception) {
-      $this->context->addViolation(match ($exception->reason) {
+      $this->reject(match ($exception->reason) {
         ModelInspectionException::EMPTY => $constraint->emptyMessage,
         ModelInspectionException::TOO_LARGE => match ($format) {
           'glb' => $constraint->glbSizeMessage,
@@ -56,11 +58,20 @@ final class ModelMeshConstraintValidator extends ConstraintValidator {
       });
     }
     catch (\UnexpectedValueException) {
-      $this->context->addViolation($constraint->message);
+      $this->reject($constraint->message);
     }
     finally {
       fclose($handle);
     }
+  }
+
+  /**
+   * Records a correction on the file URI so form mapping can name the field.
+   */
+  private function reject(string $message): void {
+    $this->context->buildViolation($message)
+      ->atPath('uri')
+      ->addViolation();
   }
 
 }

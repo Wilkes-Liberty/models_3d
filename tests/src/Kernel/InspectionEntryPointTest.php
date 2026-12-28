@@ -139,6 +139,7 @@ final class InspectionEntryPointTest extends KernelTestBase {
       $violations = $validator->validate($file, ['ModelMesh' => []]);
       $this->assertCount(1, $violations, $name);
       $this->assertSame($message, (string) $violations[0]->getMessage(), $name);
+      $this->assertSame('uri', $violations[0]->getPropertyPath(), $name);
       $this->assertSame($bytes, file_get_contents($uri), $name);
       $this->assertTrue($file->isNew(), $name);
     }

@@ -46,6 +46,48 @@ function models_3d_library_path(): string {
 }
 
 /**
+ * Implements hook_library_info_build().
+ *
+ * Registers locally built viewer bundles only when the files exist so Drupal
+ * never emits a script tag for a missing path.
+ */
+function models_3d_library_info_build(): array {
+  $libraries = [];
+  $groups = [
+    'three' => [
+      'js/vendor/three.core.min.js',
+      'js/vendor/three.js',
+      'js/vendor/OBJLoader.js',
+      'js/vendor/STLLoader.js',
+    ],
+    'babylon_engine' => ['js/vendor/babylon.js'],
+    'vtk_engine' => ['js/vendor/vtk.js'],
+    'model_viewer' => ['js/vendor/model-viewer.js'],
+  ];
+  $module = \Drupal::service('extension.list.module')->getPath('models_3d');
+  $root = \Drupal::root();
+  foreach ($groups as $name => $assets) {
+    $js = [];
+    foreach ($assets as $asset) {
+      $file = $root . '/' . $module . '/' . $asset;
+      if (!is_readable($file) || !filesize($file)) {
+        $js = [];
+        break;
+      }
+      $js[$asset] = [
+        'minified' => TRUE,
+        'preprocess' => FALSE,
+        'attributes' => ['type' => 'module'],
+      ];
+    }
+    if ($js) {
+      $libraries[$name] = ['js' => $js];
+    }
+  }
+  return $libraries;
+}
+
+/**
  * Implements hook_runtime_requirements().
  */
 function models_3d_runtime_requirements(): array {
