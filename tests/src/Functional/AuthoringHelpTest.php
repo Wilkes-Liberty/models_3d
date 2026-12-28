@@ -131,7 +131,9 @@ final class AuthoringHelpTest extends BrowserTestBase {
     $this->resetAll();
     $type = $this->createMediaType('file', ['id' => 'modele']);
     $name = $type->getSource()->getConfiguration()['source_field'];
-    FieldConfig::loadByName('media', 'modele', $name)
+    $field = FieldConfig::loadByName('media', 'modele', $name);
+    $this->assertInstanceOf(FieldConfig::class, $field);
+    $field
       ->setSetting('file_extensions', 'obj stl glb gltf')
       ->setSetting('description_field', TRUE)
       ->save();

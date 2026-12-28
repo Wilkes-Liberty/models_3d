@@ -69,7 +69,9 @@ final class PlacementUiTest extends BrowserTestBase {
     $this->drupalCreateContentType(['type' => 'page', 'name' => 'Page']);
     $type = $this->createMediaType('file', ['id' => 'model']);
     $this->source = $type->getSource()->getConfiguration()['source_field'];
-    FieldConfig::loadByName('media', 'model', $this->source)
+    $field = FieldConfig::loadByName('media', 'model', $this->source);
+    $this->assertInstanceOf(FieldConfig::class, $field);
+    $field
       ->setSetting('file_extensions', 'obj stl glb gltf')
       ->setSetting('description_field', TRUE)
       ->save();

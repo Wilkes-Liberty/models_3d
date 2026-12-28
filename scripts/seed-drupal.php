@@ -8,6 +8,7 @@
  */
 
 use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\file\Entity\File;
 use Drupal\layout_builder\Entity\LayoutBuilderEntityViewDisplay;
 use Drupal\layout_builder\Section;
@@ -34,7 +35,11 @@ if (!$type) {
   $configuration['source_field'] = $source_field->getName();
   $type->getSource()->setConfiguration($configuration);
   $type->save();
-  $source_field->getFieldStorageDefinition()->save();
+  $storage = $source_field->getFieldStorageDefinition();
+  if (!$storage instanceof FieldStorageConfig) {
+    throw new RuntimeException('The model requires configurable file storage.');
+  }
+  $storage->save();
   $source_field->save();
   $type->set('source_configuration', [
     'source_field' => $source_field->getName(),
@@ -44,6 +49,9 @@ if (!$type) {
 
 $source = $type->getSource()->getConfiguration()['source_field'];
 $field = FieldConfig::loadByName('media', 'model', $source);
+if (!$field instanceof FieldConfig) {
+  throw new RuntimeException('The model requires a configurable source field.');
+}
 $field->setSetting('file_extensions', 'obj stl glb gltf');
 $field->setSetting('description_field', TRUE);
 $field->save();

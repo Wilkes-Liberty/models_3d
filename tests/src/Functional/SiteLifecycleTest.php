@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\models_3d\Functional;
 
 use Drupal\Core\Config\FileStorage;
+use Drupal\Core\Config\StorageInterface;
 use Drupal\Tests\BrowserTestBase;
 use Drupal\Tests\ConfigTestTrait;
 
@@ -17,13 +18,6 @@ use Drupal\Tests\ConfigTestTrait;
 final class SiteLifecycleTest extends BrowserTestBase {
 
   use ConfigTestTrait;
-
-  /**
-   * Config importer used by ConfigTestTrait.
-   *
-   * @var \Drupal\Core\Config\ConfigImporter|null
-   */
-  protected $configImporter;
 
   /**
    * {@inheritdoc}
@@ -45,7 +39,7 @@ final class SiteLifecycleTest extends BrowserTestBase {
   /**
    * Writes the active configuration to a directory and returns its storage.
    */
-  private function snapshot(string $name): FileStorage {
+  private function snapshot(string $name): StorageInterface {
     $directory = $this->publicFilesDirectory . '/' . $name;
     mkdir($directory, 0777, TRUE);
     $target = new FileStorage($directory);
@@ -56,7 +50,7 @@ final class SiteLifecycleTest extends BrowserTestBase {
   /**
    * Copies a snapshot into the site's configuration synchronization directory.
    */
-  private function copyToSync(FileStorage $snapshot): void {
+  private function copyToSync(StorageInterface $snapshot): void {
     $this->copyConfig($snapshot, $this->container->get('config.storage.sync'));
   }
 
@@ -70,7 +64,6 @@ final class SiteLifecycleTest extends BrowserTestBase {
     $this->assertSession()->pageTextContains('system.site');
     $this->configImporter()->import();
     $this->rebuildContainer();
-    $this->configImporter = NULL;
   }
 
   /**
