@@ -1,7 +1,7 @@
 # 3D Models
 
-I use this module to display local STL, OBJ, GLB and glTF files in Drupal File fields
-and place published Media in Layout Builder. The default surface viewer uses Three.js.
+Display local STL, OBJ, GLB and glTF files in Drupal File fields or place
+published Media in Layout Builder. The default surface viewer uses Three.js.
 Descriptions and downloads work without JavaScript or WebGL.
 
 ## Site builder walkthrough
@@ -41,10 +41,8 @@ for missing assets. Clear Drupal caches after changing the library path.
 Select a surface renderer on the Media block or File formatter. Only installed
 bundles appear. The surface renderer falls back to Three.js if its bundle is
 removed. For glTF, deploy js/vendor/model-viewer.js. The viewer reuses a
-registered model-viewer element if present. When no compatible bundle
-is available the visitor keeps the description and download and sees a
-preview notice. Clear the Drupal cache after deploying new bundles.
-The original download is unchanged.
+registered model-viewer element if present. If the preview is unavailable, visitors can still read
+the description and download the file. Clear the Drupal cache after deploying new bundles.
 The standalone preview has no dependency on the ArcGIS SDK.
 
 ## Configure a model
@@ -75,10 +73,9 @@ needs it. The module grants no permissions. Use
 current content language and checks the published Media, source field and
 file download access before returning data.
 
-To qualify a Media type, enable descriptions on its single model file
+For a Media type, enable descriptions on its single model file
 source and select **3D model viewer** for that field on the default Media
-display. To qualify an item, publish it with a supported model file and
-fill in the file description. Removing the formatter, withdrawing
+display. Add a supported file, describe it and publish the Media item. Removing the formatter, withdrawing
 publication or losing access makes it unavailable. An authorized request
 for unknown or unavailable Media returns 404.
 
@@ -150,6 +147,8 @@ throws a RuntimeException for invalid input. Validate the final file
 through the normal managed file pipeline before using it in draft Media.
 Already embedded models can use the regular single-file widget directly.
 
+### STL and OBJ files
+
 The upload widget accepts binary and ASCII STL and triangular OBJ with
 vertices, positive face indices and comments. Export OBJ without material
 files, textures, normals or external references. The validator checks record
@@ -171,23 +170,20 @@ enumerate private Media in the reusable item catalog.
 Run the Drupal PHPUnit suite for tests/src from a Drupal development site.
 Check keyboard operation at narrow and wide widths. Tab to View in 3D,
 press Enter and use the rotate, tilt, zoom and pan buttons. Each viewer
-announces the zoom percentage, including the 50% and 200% limits, and
-when panning reaches either edge. Reset view restores the initial position
+announces the zoom percentage, including the 50% and 200% limits. It also
+announces when panning reaches either edge. Reset view restores the initial position
 and announces 100% zoom. With two models on the page, verify that only
 the active viewer reports changes. Resizing the page or pressing the same
-button again at a limit should be quiet. Immediate loading should leave
-focus alone.
+button again at a limit should produce no further announcement. If the
+model loads immediately, keyboard focus should stay where it was.
+
 Check the download and description with WebGL disabled. Unpublish the Media
 and confirm that the block disappears on the next page load.
-
-## Maintainer
-
-[Jeremy Michael Cerda](https://www.drupal.org/u/jmcerda), Wilkes & Liberty, LLC.
 
 ## Optional field access policies
 
 Drupal field permissions apply to the model source and the file properties
-used to display it. With Field Guard on a supported site, protect the file
+used to display it. With [Field Guard](https://www.drupal.org/project/field_guard) on a supported site, protect the file
 name to withhold the derived format, or protect the URI to prevent the
 formatter from emitting a download URL. The metadata response also checks
 the Media UUID, translation language and file size. A blocked property
@@ -197,15 +193,18 @@ for restricted files. Field access cannot recall a public file URL.
 
 ## Optional audit logging and governed reads
 
-The base module works without the [Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector), [MCP Sentinel](https://www.drupal.org/project/mcp_sentinel) or [Audit Chain](https://www.drupal.org/project/audit_chain).
-Both features below are off by default. Leave them disabled on sites that
-have no approval for the corresponding integration.
+Both integrations are off by default. Review permissions and privacy before
+enabling either one. Neither assigns permissions to roles.
 
-- Use [Audit Chain](modules/models_3d_audit_chain/README.md) to record changes to model Media that use the viewer.
-  This operates within Drupal and works without MCP.
-- Use the [read-only MCP tool](modules/models_3d_mcp/README.md) to check a visible model’s format and size.
-  Enable this only on approved sites with [MCP Sentinel](https://www.drupal.org/project/mcp_sentinel) governance, a
-  verified identity, explicit read permissions and a site-specific tool mapping.
+- Record changes to model Media with [Audit Chain](https://www.drupal.org/project/audit_chain).
+  Follow the [logging guide](modules/models_3d_audit_chain/README.md) to
+  choose which Media types to track and verify the records.
+- Look up a published model's format, size and language through the
+  [Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector).
+  The [read-only tool](modules/models_3d_mcp/README.md) requires
+  [MCP Sentinel](https://www.drupal.org/project/mcp_sentinel), a verified
+  identity, explicit read permissions and a tool mapping for the site.
 
-Neither feature grants roles automatically. Review the requirements and
-privacy settings for each feature separately before enabling it.
+## Maintainer
+
+[Jeremy Michael Cerda](https://www.drupal.org/u/jmcerda), Wilkes & Liberty, LLC.
