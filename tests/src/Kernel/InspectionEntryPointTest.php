@@ -60,6 +60,36 @@ final class InspectionEntryPointTest extends KernelTestBase {
   }
 
   /**
+   * Checks format limits without allocating full model payloads.
+   */
+  public function testOversizeMessages(): void {
+    $validator = $this->container->get('file.validator');
+    $length = 16777220;
+    $json_header = 'glTF' . pack('V3', 2, 20 + $length, $length) . 'JSON';
+    foreach ([
+      ['large.obj', 134217729, '', '128 MiB'],
+      ['large.glb', 33554433, '', '32 MiB'],
+      ['large.gltf', 16777217, '', '16 MiB'],
+      ['large-json.glb', 20 + $length, $json_header, '16 MiB'],
+    ] as [$name, $size, $header, $limit]) {
+      $uri = 'public://' . $name;
+      $handle = fopen($this->container->get('file_system')->realpath('public://') . '/' . $name, 'wb');
+      fwrite($handle, $header);
+      $this->assertTrue(ftruncate($handle, $size));
+      fclose($handle);
+      $file = File::create(['uri' => $uri, 'filename' => $name]);
+      $violations = $validator->validate($file, ['ModelMesh' => []]);
+      $this->assertCount(1, $violations, $name);
+      $message = (string) $violations[0]->getMessage();
+      $this->assertStringContainsString($limit, $message, $name);
+      if ($limit !== '128 MiB') {
+        $this->assertStringNotContainsString('128 MiB', $message, $name);
+      }
+      $this->assertSame($size, filesize($uri));
+    }
+  }
+
+  /**
    * Refuses invalid input with a correction and leaves the file bytes in place.
    */
   public function testRefusalLeavesFileUnchanged(): void {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\models_3d\Functional;
 
 use Drupal\field\Entity\FieldConfig;
+use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\Tests\BrowserTestBase;
 use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
 use Drupal\Tests\models_3d\Traits\ModelFixturesTrait;
@@ -49,7 +50,9 @@ final class AuthoringHelpTest extends BrowserTestBase {
     $this->assertFalse($this->container->get('module_handler')->moduleExists('tour'));
     $type = $this->createMediaType('file', ['id' => 'model']);
     $name = $type->getSource()->getConfiguration()['source_field'];
-    FieldConfig::loadByName('media', 'model', $name)
+    /** @var \Drupal\field\Entity\FieldConfig $field */
+    $field = FieldConfig::loadByName('media', 'model', $name);
+    $field
       ->setSetting('file_extensions', 'obj stl glb gltf')
       ->setSetting('description_field', TRUE)
       ->save();
@@ -75,6 +78,7 @@ final class AuthoringHelpTest extends BrowserTestBase {
     $this->assertSession()->pageTextContains('Prepare the viewer');
     $this->assertSession()->pageTextContains('Describe the model');
 
+    ConfigurableLanguage::createFromLangcode('fr')->save();
     $source = $this->container->get('locale.storage')->createString([
       'source' => 'A face refers to a missing vertex. Export triangular faces that use only vertices listed in this file.',
     ])->save();
@@ -87,6 +91,10 @@ final class AuthoringHelpTest extends BrowserTestBase {
     $directory = $this->container->get('file_system')->realpath('public://');
     $invalid = $directory . '/author-invalid.obj';
     file_put_contents($invalid, "f 1 2 3\n");
+    $this->drupalGet('fr/media/add/model');
+    $this->getSession()->getPage()->attachFileToField('files[' . $name . '_0]', $invalid);
+    $this->getSession()->getPage()->pressButton('Upload');
+    $this->assertSession()->pageTextContains('Une face pointe vers un sommet manquant.');
     $this->drupalGet('media/add/model');
     $this->getSession()->getPage()->fillField('name[0][value]', 'Licensed triangle');
     $this->getSession()->getPage()->attachFileToField('files[' . $name . '_0]', $invalid);
@@ -108,17 +116,36 @@ final class AuthoringHelpTest extends BrowserTestBase {
   }
 
   /**
-   * Repeats Help lookup when the optional Tour module is enabled.
+   * Shows the model tour only on the configured Media add form.
    */
   public function testAuthoringWithTour(): void {
     if (!$this->container->get('extension.list.module')->exists('tour')) {
       $this->markTestSkipped('Tour is optional and is not available on this site.');
     }
     $this->container->get('module_installer')->install(['tour']);
-    $this->drupalLogin($this->drupalCreateUser(['access help pages', 'access tour']));
+    $type = $this->createMediaType('file', ['id' => 'model']);
+    $this->createMediaType('file', ['id' => 'document']);
+    $name = $type->getSource()->getConfiguration()['source_field'];
+    $this->container->get('entity_display.repository')
+      ->getFormDisplay('media', 'model')
+      ->setComponent($name, ['type' => 'models_3d_upload'])
+      ->save();
+    $this->drupalPlaceBlock('system_main_block');
+    $this->drupalLogin($this->drupalCreateUser([
+      'access help pages', 'access tour', 'create model media', 'create document media',
+    ]));
     $this->drupalGet('admin/help/topic/models_3d.setup');
     $this->assertSession()->statusCodeEquals(200);
     $this->assertSession()->pageTextContains('Prepare the viewer');
+    $tour = $this->config('tour.tour.models_3d_setup');
+    $this->drupalGet('media/add/model');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->responseContains('Upload a supported model');
+    $this->assertSession()->elementExists('css', $tour->get('tips.models_3d_file.selector'));
+    $this->assertSession()->elementExists('css', $tour->get('tips.models_3d_description.selector'));
+    $this->drupalGet('media/add/document');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->responseNotContains('Upload a supported model');
   }
 
 }

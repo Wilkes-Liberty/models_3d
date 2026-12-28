@@ -30,8 +30,9 @@ final class ModelMeshConstraintValidator extends ConstraintValidator {
       $this->context->addViolation($constraint->message);
       return;
     }
+    $format = strtolower(pathinfo($value->getFilename(), PATHINFO_EXTENSION));
     try {
-      Mesh::inspect($handle, strtolower(pathinfo($value->getFilename(), PATHINFO_EXTENSION)));
+      Mesh::inspect($handle, $format);
     }
     catch (MissingResourceException) {
       $this->context->addViolation($constraint->missingMessage);
@@ -39,7 +40,11 @@ final class ModelMeshConstraintValidator extends ConstraintValidator {
     catch (ModelInspectionException $exception) {
       $this->context->addViolation(match ($exception->reason) {
         ModelInspectionException::EMPTY => $constraint->emptyMessage,
-        ModelInspectionException::TOO_LARGE => $constraint->tooLargeMessage,
+        ModelInspectionException::TOO_LARGE => match ($format) {
+          'glb' => $constraint->glbSizeMessage,
+          'gltf' => $constraint->gltfSizeMessage,
+          default => $constraint->tooLargeMessage,
+        },
         ModelInspectionException::LINE => $constraint->lineMessage,
         ModelInspectionException::INDEX => $constraint->indexMessage,
         ModelInspectionException::GEOMETRY => $constraint->geometryMessage,

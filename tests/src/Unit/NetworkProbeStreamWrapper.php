@@ -35,7 +35,7 @@ final class NetworkProbeStreamWrapper {
   /**
    * {@inheritdoc}
    */
-  public function url_stat($path, $flags): array|false {
+  public function url_stat($path, $flags): bool {
     self::$opened[] = $path;
     return FALSE;
   }

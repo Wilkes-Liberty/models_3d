@@ -82,6 +82,15 @@ downloads configure Drupal private storage and verify file access separately.
 The formatter and block require download access before exposing a link.
 A public file remains public even if its Media is unpublished.
 
+### Configure the optional Tour
+
+The **Publish a 3D model** tour targets the add form for the sample Media
+type `model`. If your Media type has another machine name, set
+`routes.0.route_params.media_type` in `tour.tour.models_3d_setup` to that
+name in your site configuration. Both tips target the **3D model upload**
+widget. Check that they appear on the model form and stay off unrelated
+forms. The Help topic also works without Tour.
+
 ### Read model metadata
 
 Grant **View approved 3D model metadata** to an authenticated role that

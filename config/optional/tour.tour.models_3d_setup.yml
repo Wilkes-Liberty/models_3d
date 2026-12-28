@@ -9,7 +9,10 @@ id: models_3d_setup
 label: 'Publish a 3D model'
 module: models_3d
 routes:
-  - route_name: entity.media.add_form
+  -
+    route_name: entity.media.add_form
+    route_params:
+      media_type: model
 tips:
   models_3d_file:
     id: models_3d_file
@@ -17,7 +20,7 @@ tips:
     label: 'Upload a supported model'
     weight: 1
     position: auto
-    selector: '.form-managed-file'
+    selector: '.field--widget-models-3d-upload'
     body: 'Upload a complete STL, a triangular OBJ, or a self-contained GLB or glTF 2.0 file. If validation fails, read the correction, keep the original file and export a supported model.'
   models_3d_description:
     id: models_3d_description
@@ -25,5 +28,5 @@ tips:
     label: 'Describe the shape'
     weight: 2
     position: auto
-    selector: '.form-type-textarea, .field--name-name'
+    selector: '.field--widget-models-3d-upload'
     body: 'Write a text alternative that names the shape, scale, units and a source a reader can verify. Add a still image next to the model if a poster is required. The viewer does not load remote posters or scripts.'
