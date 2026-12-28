@@ -1,0 +1,4 @@
+view approved model metadata:
+  title: 'View approved 3D model metadata'
+  description: 'Read metadata for published model Media that the account can view and download.'
+  restrict access: true

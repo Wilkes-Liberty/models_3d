@@ -61,6 +61,7 @@
     }
     signal.throwIfAborted();
     const blob = await Drupal.models3dBlob(source, root.dataset.format, signal);
+    signal.throwIfAborted();
     element.style.height = 'min(75vw, 480px)';
     element.alt = root.getAttribute('aria-label');
     element.loading = 'eager';
@@ -92,6 +93,10 @@
   }
 
   function attachViewer(root) {
+    // A different placement on this page may have loaded the behavior.
+    if (root.dataset.preview === 'unavailable') {
+      return;
+    }
     const lifetime = new AbortController();
     viewers.set(root, lifetime);
     const panel = document.createElement('div');
@@ -100,6 +105,16 @@
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
     panel.append(status);
+    if (
+      root.dataset.renderer === 'google' &&
+      !settings.models3dEngines?.google &&
+      !customElements.get('model-viewer')
+    ) {
+      status.textContent = Drupal.t(
+        'The 3D preview is unavailable. You can still read the description or download the file.',
+      );
+      return;
+    }
     const button = (label, action) => {
       const control = document.createElement('button');
       control.type = 'button';
@@ -109,16 +124,22 @@
       panel.append(control);
       return control;
     };
+    let active;
     const start = button(Drupal.t('View in 3D'), async () => {
-      if (start.dataset.busy) {
+      if (active) {
+        active.abort();
+        active = null;
+        start.textContent = Drupal.t('View in 3D');
+        status.textContent = Drupal.t('Loading canceled.');
         return;
       }
       const attempt = new AbortController();
+      active = attempt;
       lifetime.signal.addEventListener('abort', () => attempt.abort(), {
         once: true,
+        signal: attempt.signal,
       });
-      start.setAttribute('aria-disabled', 'true');
-      start.dataset.busy = 'true';
+      start.textContent = Drupal.t('Cancel loading');
       status.textContent = Drupal.t('Loading model…');
       try {
         const engine = root.dataset.renderer;
@@ -142,27 +163,13 @@
           );
         } else {
           canvas.setAttribute('aria-hidden', 'true');
-          const [createView, response] = await Promise.all([
+          const [createView, data] = await Promise.all([
             modulePath
               ? import(modulePath).then((module) => module.createView)
               : threeView,
-            fetch(source, {
-              signal: attempt.signal,
-              mode: 'same-origin',
-              redirect: 'error',
-            }),
+            Drupal.models3d.readBytes(source, 134217728, attempt.signal),
           ]);
-          if (
-            !response.ok ||
-            Number(response.headers.get('Content-Length')) > 134217728
-          ) {
-            throw new Error('Invalid model response');
-          }
-          const data = await response.arrayBuffer();
-          lifetime.signal.throwIfAborted();
-          if (!data.byteLength || data.byteLength > 134217728) {
-            throw new Error('Invalid model size');
-          }
+          attempt.signal.throwIfAborted();
           render = await createView(
             canvas,
             data,
@@ -173,6 +180,7 @@
         attempt.signal.throwIfAborted();
         const view = { x: 0, y: 0, zoom: 1, pan: 0 };
         const draw = () => {
+          if (attempt.signal.aborted) return;
           const width = Math.max(1, panel.clientWidth);
           render(width, Math.min(width, 480), view);
         };
@@ -220,28 +228,35 @@
           left.focus();
         }
       } catch {
-        attempt.abort();
-        if (lifetime.signal.aborted) {
+        if (attempt.signal.aborted) {
           return;
         }
         status.textContent = Drupal.t(
           'The 3D preview is unavailable. You can still read the description or download the file.',
         );
-        start.removeAttribute('aria-disabled');
-        delete start.dataset.busy;
+        attempt.abort();
+        active = null;
+        start.textContent = Drupal.t('View in 3D');
       }
     });
     if (root.dataset.loading === 'immediate') {
       start.click();
     }
   }
+  // An AJAX fragment can be the viewer itself.
+  function placements(context) {
+    const selector = '.models-3d';
+    const children = context.querySelectorAll(selector);
+    return context.matches?.(selector) ? [context, ...children] : children;
+  }
+
   Drupal.behaviors.models3d = {
     attach(context) {
-      once('models-3d', '.models-3d', context).forEach(attachViewer);
+      once('models-3d', placements(context)).forEach(attachViewer);
     },
     detach(context, localSettings, trigger) {
       if (trigger === 'unload') {
-        once.remove('models-3d', '.models-3d', context).forEach((root) => {
+        once.remove('models-3d', placements(context)).forEach((root) => {
           viewers.get(root)?.abort();
           viewers.delete(root);
         });

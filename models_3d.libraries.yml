@@ -1,3 +1,9 @@
+model_bytes:
+  js:
+    js/model-bytes.js: {}
+  dependencies:
+    - core/drupal
+
 viewer:
   css:
     component:
@@ -5,7 +11,7 @@ viewer:
   js:
     js/viewer.js: {}
   dependencies:
-    - core/drupal
+    - models_3d/model_bytes
     - core/drupalSettings
     - core/once
 
@@ -13,4 +19,4 @@ gltf:
   js:
     js/gltf.js: {}
   dependencies:
-    - core/drupal
+    - models_3d/model_bytes

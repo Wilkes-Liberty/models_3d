@@ -5,22 +5,8 @@
  */
 (function localModels(Drupal) {
   Drupal.models3dBlob = async (url, format, signal) => {
-    const response = await fetch(url, {
-      signal,
-      mode: 'same-origin',
-      redirect: 'error',
-    });
     const limit = format === 'glb' ? 33554432 : 16777216;
-    if (
-      !response.ok ||
-      Number(response.headers.get('Content-Length')) > limit
-    ) {
-      throw new Error('Model unavailable');
-    }
-    const bytes = await response.arrayBuffer();
-    signal.throwIfAborted();
-    if (!bytes.byteLength || bytes.byteLength > limit)
-      throw new Error('Invalid model size');
+    const bytes = await Drupal.models3d.readBytes(url, limit, signal);
     let json = bytes;
     if (format === 'glb') {
       const header = new DataView(bytes);

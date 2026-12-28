@@ -8,7 +8,7 @@ namespace Drupal\models_3d;
 final class Gltf {
 
   /**
-   * Validates container boundaries and counts declared triangles.
+   * Validates container boundaries and counts triangles drawn by the scene.
    *
    * @param resource $stream
    *   Seekable local stream positioned at the start.
@@ -35,6 +35,9 @@ final class Gltf {
     while ($objects) {
       $object = array_pop($objects);
       self::check(!isset($object['extensions']));
+      if (array_key_exists('uri', $object)) {
+        self::check(is_string($object['uri']) && str_starts_with($object['uri'], 'data:'));
+      }
       foreach ($object as $value) {
         if (is_array($value)) {
           $objects[] = $value;
@@ -52,14 +55,18 @@ final class Gltf {
     foreach (['buffers', 'bufferViews', 'accessors', 'meshes', 'nodes', 'scenes'] as $key) {
       self::check(is_array($document[$key] ?? NULL) && array_is_list($document[$key]) && $document[$key] !== []);
     }
+    $buffers = [];
     foreach ($document['buffers'] as $i => $buffer) {
       $bytes = $buffer['byteLength'] ?? NULL;
       self::check(is_int($bytes) && $bytes > 0);
       if ($i === 0 && $bin !== NULL) {
         self::check(!isset($buffer['uri']) && $bytes <= $bin && $bin - $bytes <= 3);
+        $buffers[$i] = stream_get_contents($stream, $bytes);
+        self::check(is_string($buffers[$i]) && strlen($buffers[$i]) === $bytes);
       }
       else {
-        self::check(self::embedded($buffer['uri'] ?? NULL, ['application/octet-stream', 'application/gltf-buffer']) === $bytes);
+        $buffers[$i] = self::embedded($buffer['uri'] ?? NULL, ['application/octet-stream', 'application/gltf-buffer']);
+        self::check(strlen($buffers[$i]) === $bytes);
       }
     }
     foreach ($document['bufferViews'] as $view) {
@@ -93,12 +100,35 @@ final class Gltf {
         && is_int($count) && $count > 0 && $count <= 3000000
         && $offset + ($count - 1) * $step + $width <= $view['byteLength']);
     }
+    $triangles = [];
+    $remaining = 1000000;
+    foreach ($document['meshes'] as $index => $mesh) {
+      $triangles[$index] = 0;
+      self::check(is_array($mesh['primitives'] ?? NULL) && array_is_list($mesh['primitives']) && $mesh['primitives']);
+      foreach ($mesh['primitives'] as $primitive) {
+        self::check(($primitive['mode'] ?? 4) === 4);
+        $positions = self::entry($document['accessors'], $primitive['attributes']['POSITION'] ?? NULL);
+        self::check($positions['type'] === 'VEC3' && $positions['componentType'] === 5126);
+        $count = $positions['count'];
+        $indices = NULL;
+        if (isset($primitive['indices'])) {
+          $indices = self::entry($document['accessors'], $primitive['indices']);
+          self::check($indices['type'] === 'SCALAR');
+          $count = $indices['count'];
+        }
+        // Bound the work before decoding, including shared accessors.
+        self::check($count % 3 === 0 && intdiv($count, 3) <= $remaining);
+        $remaining -= intdiv($count, 3);
+        $triangles[$index] += intdiv($count, 3);
+        self::geometry($document['bufferViews'], $buffers, $positions, $indices, $count);
+      }
+    }
     // A node may have only one parent. Bound traversal and reject cycles.
     $scene = self::entry($document['scenes'], $document['scene'] ?? 0);
     $stack = $scene['nodes'] ?? NULL;
     self::check(is_array($stack) && count($document['nodes']) <= 10000);
     $visited = [];
-    $has_mesh = FALSE;
+    $total = 0;
     while ($stack) {
       $index = array_pop($stack);
       $node = self::entry($document['nodes'], $index);
@@ -106,32 +136,51 @@ final class Gltf {
       $visited[$index] = TRUE;
       if (isset($node['mesh'])) {
         self::entry($document['meshes'], $node['mesh']);
-        $has_mesh = TRUE;
+        // Each node draws its mesh again, so shared geometry adds up.
+        $total += $triangles[$node['mesh']];
       }
       foreach ($node['children'] ?? [] as $child) {
         $stack[] = $child;
       }
     }
-    self::check($has_mesh);
-    $total = 0;
-    foreach ($document['meshes'] as $mesh) {
-      self::check(is_array($mesh['primitives'] ?? NULL));
-      foreach ($mesh['primitives'] as $primitive) {
-        self::check(($primitive['mode'] ?? 4) === 4);
-        $positions = self::entry($document['accessors'], $primitive['attributes']['POSITION'] ?? NULL);
-        self::check($positions['type'] === 'VEC3' && $positions['componentType'] === 5126);
-        $count = $positions['count'];
-        if (isset($primitive['indices'])) {
-          $indices = self::entry($document['accessors'], $primitive['indices']);
-          self::check($indices['type'] === 'SCALAR' && in_array($indices['componentType'], [5121, 5123, 5125], TRUE));
-          $count = $indices['count'];
-        }
-        self::check($count % 3 === 0);
-        $total += intdiv($count, 3);
-      }
-    }
     self::check($total > 0 && $total <= 1000000);
     return $total;
+  }
+
+  /**
+   * Validates indexed and sequential faces using the original binary floats.
+   */
+  private static function geometry(array $views, array $buffers, array $positions, ?array $indices, int $count): void {
+    $view = $views[$positions['bufferView']];
+    $bytes = $buffers[$view['buffer']];
+    $start = ($view['byteOffset'] ?? 0) + ($positions['byteOffset'] ?? 0);
+    $stride = $view['byteStride'] ?? 12;
+    self::check($start % 4 === 0 && $stride % 4 === 0);
+    if ($indices !== NULL) {
+      $index_view = $views[$indices['bufferView']];
+      $index_bytes = $buffers[$index_view['buffer']];
+      $offset = ($index_view['byteOffset'] ?? 0) + ($indices['byteOffset'] ?? 0);
+      [$format, $width] = match ($indices['componentType']) {
+        5121 => ['C', 1],
+        5123 => ['v', 2],
+        5125 => ['V', 4],
+        default => throw new \UnexpectedValueException('Unknown index format.'),
+      };
+      self::check(!isset($index_view['byteStride']) && $offset % $width === 0);
+    }
+    $points = [];
+    for ($i = 0; $i < $count; $i++) {
+      $index = $i;
+      if ($indices !== NULL) {
+        $index = unpack($format, $index_bytes, $offset + $i * $width)[1];
+        self::check($index < $positions['count']);
+      }
+      $points[] = array_values(unpack('g3', $bytes, $start + $index * $stride));
+      if (count($points) === 3) {
+        Mesh::triangle(...$points);
+        $points = [];
+      }
+    }
   }
 
   /**
@@ -143,16 +192,16 @@ final class Gltf {
   }
 
   /**
-   * Verifies the embedded encoding and reports the decoded byte length.
+   * Verifies the embedded encoding and returns the decoded bytes.
    */
-  private static function embedded(mixed $uri, array $types): int {
+  private static function embedded(mixed $uri, array $types): string {
     self::check(is_string($uri));
     foreach ($types as $type) {
       $prefix = 'data:' . $type . ';base64,';
       if (str_starts_with($uri, $prefix)) {
         $bytes = base64_decode(substr($uri, strlen($prefix)), TRUE);
         self::check($bytes !== FALSE && $bytes !== '');
-        return strlen($bytes);
+        return $bytes;
       }
     }
     throw new \UnexpectedValueException('Expected embedded data.');

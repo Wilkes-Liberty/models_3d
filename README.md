@@ -41,7 +41,10 @@ for missing assets. Clear Drupal caches after changing the library path.
 Select a surface renderer on the Media block or File formatter. Only installed
 bundles appear. The surface renderer falls back to Three.js if its bundle is
 removed. For glTF, deploy js/vendor/model-viewer.js. The viewer reuses a
-registered model-viewer element if present. The original download is unchanged.
+registered model-viewer element if present. When no compatible bundle
+is available the visitor keeps the description and download and sees a
+preview notice. Clear the Drupal cache after deploying new bundles.
+The original download is unchanged.
 The standalone preview has no dependency on the ArcGIS SDK.
 
 ## Configure a model
@@ -61,7 +64,32 @@ The formatter also works on ordinary file fields. Use it on dedicated model
 fields. It omits unsupported file formats. The block follows the current
 translation, publication state and Media and field access. For protected
 downloads configure Drupal private storage and verify file access separately.
+The formatter and block require download access before exposing a link.
 A public file remains public even if its Media is unpublished.
+
+### Read model metadata
+
+Grant **View approved 3D model metadata** to an authenticated role that
+needs it. The module grants no permissions. Use
+`GET /models-3d/media/{uuid}` for a single Media UUID. The route uses the
+current content language and checks the published Media, source field and
+file download access before returning data.
+
+To qualify a Media type, enable descriptions on its single model file
+source and select **3D model viewer** for that field on the default Media
+display. To qualify an item, publish it with a supported model file and
+fill in the file description. Removing the formatter, withdrawing
+publication or losing access makes it unavailable. An authorized request
+for unknown or unavailable Media returns 404.
+
+The response contains `uuid`, `language`, `format` and `bytes`. The size
+comes from the managed file record. The route reads no model bytes and
+includes no file name, URL, credentials or editorial text. A client must
+obtain the accessible description through the authorized published content
+it displays. It cannot rely on metadata alone for a text alternative.
+Drupal varies its cache by access and language and invalidates results
+when the Media, file or relevant configuration changes. The response
+instructs browsers and proxies to avoid storing it.
 
 ## Place a model in an ArcGIS scene
 
@@ -90,12 +118,37 @@ standalone download follows Media and file access.
 GLB 2.0 uploads have a 32 MiB limit. The JSON portion and standalone glTF 2.0
 files have a 16 MiB limit. Use embedded buffers and PNG or JPEG resources.
 Export triangle primitives without compression, sparse accessors or extensions.
-The validator checks chunk boundaries, buffer ranges, declared triangle counts
-and the active node hierarchy. It is not a full glTF conformance validator.
+The validator checks chunk boundaries, buffer ranges, indexed and sequential
+triangle coordinates and the active node hierarchy. An out-of-range index,
+nonfinite position or collapsed triangle prevents acceptance. A model may contain and draw
+up to one million triangles. A mesh used by several nodes counts each time.
+This is not a full glTF conformance validator.
 Browser previews also reject external resource references. Verify that the
 site content security policy allows local blob URLs for model resources.
 
+### Import a staged glTF package
 
+A trusted importer can call `GltfPackage::convert($entries)` with a map of
+archive member names to absolute, private local files. The importer must first
+validate the archive, scan each member and keep the staging area isolated
+and immutable. It must clean up staging on every outcome. Do not pass a web
+request or extract an archive into a public directory. Remote storage needs
+local staging. This API has no scanner, publication or network side effects.
+
+Use one glTF 2.0 descriptor (up to 1 MiB), separate binary buffers ending
+in .bin, and optional PNG or JPEG textures. Use simple relative names
+such as `mesh.bin` and `textures/color.png` below the descriptor directory.
+Use letters, digits, dots, hyphens and underscores. Supply each resource
+once and reference it once. Extra members, links, encoded URLs, parent
+paths and external references are refused. The converter accepts up to
+128 files, 8 nested directories and 255 bytes per path. Textures require
+PHP GD and a combined maximum of 4,194,304 pixels.
+
+The result is standalone glTF JSON under the existing 16 MiB limit,
+including base64 overhead. The binary values are unchanged. The method
+throws a RuntimeException for invalid input. Validate the final file
+through the normal managed file pipeline before using it in draft Media.
+Already embedded models can use the regular single-file widget directly.
 
 The upload widget accepts binary and ASCII STL and triangular OBJ with
 vertices, positive face indices and comments. Export OBJ without material
@@ -125,3 +178,29 @@ and confirm that the block disappears on the next page load.
 ## Maintainer
 
 [Jeremy Michael Cerda](https://www.drupal.org/u/jmcerda), Wilkes & Liberty, LLC.
+
+## Optional field access policies
+
+Drupal field permissions apply to the model source and the file properties
+used to display it. With Field Guard on a supported site, protect the file
+name to withhold the derived format, or protect the URI to prevent the
+formatter from emitting a download URL. The metadata response also checks
+the Media UUID, translation language and file size. A blocked property
+returns the same unavailable response as a missing model. Test the policy
+with an ordinary reader before and after revocation. Use private storage
+for restricted files. Field access cannot recall a public file URL.
+
+## Optional audit and connector features
+
+The base module works without a connector, MCP Sentinel or Audit Chain.
+Both features below are off by default. Leave them disabled on sites that
+have no approval for the corresponding integration.
+
+- Use [Audit Chain](modules/models_3d_audit_chain/README.md) to record changes to model Media that use the viewer.
+  This operates within Drupal and works without MCP.
+- Use the [read-only MCP tool](modules/models_3d_mcp/README.md) to check a visible model’s format and size.
+  Enable this only on approved sites with MCP Sentinel governance, a
+  verified identity, explicit read permissions and a connector mapping.
+
+Neither feature grants roles automatically. Review the requirements and
+privacy settings for each feature separately before enabling it.

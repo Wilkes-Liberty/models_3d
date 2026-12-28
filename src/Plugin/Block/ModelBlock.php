@@ -2,7 +2,6 @@
 
 namespace Drupal\models_3d\Plugin\Block;
 
-use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Block\Attribute\Block;
 use Drupal\Core\Block\BlockBase;
 use Drupal\Core\Cache\CacheableMetadata;
@@ -13,7 +12,7 @@ use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\media\MediaInterface;
-use Drupal\file\FileInterface;
+use Drupal\models_3d\ModelMedia;
 use Drupal\models_3d\Viewer;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -30,7 +29,7 @@ class ModelBlock extends BlockBase implements ContainerFactoryPluginInterface {
   /**
    * Formats this placement can display.
    */
-  protected const FORMATS = ['stl', 'obj', 'glb', 'gltf'];
+  protected const FORMATS = ModelMedia::FORMATS;
 
   /**
    * Constructs the model block.
@@ -59,9 +58,7 @@ class ModelBlock extends BlockBase implements ContainerFactoryPluginInterface {
    * Resolves the current translation without storing site-local numeric IDs.
    */
   private function media(): ?MediaInterface {
-    $uuid = $this->configuration['media_uuid'] ?? '';
-    $media = $uuid ? $this->repository->loadEntityByUuid('media', $uuid) : NULL;
-    return $media ? $this->repository->getTranslationFromContext($media) : NULL;
+    return ModelMedia::load($this->repository, $this->configuration['media_uuid'] ?? '');
   }
 
   /**
@@ -76,39 +73,10 @@ class ModelBlock extends BlockBase implements ContainerFactoryPluginInterface {
   }
 
   /**
-   * Checks both the published item and its file field before exposing a URL.
-   */
-  private function allowed(?MediaInterface $media, AccountInterface $account) {
-    if (!$media) {
-      return AccessResult::forbidden()->addCacheTags(['media_list']);
-    }
-    $result = AccessResult::allowedIf($media->isPublished())
-      ->addCacheableDependency($media)
-      ->addCacheContexts(['languages:language_content'])
-      ->andIf($media->access('view', $account, TRUE));
-    $name = $media->getSource()->getConfiguration()['source_field'] ?? '';
-    if (!$result->isAllowed() || !$name || !$media->hasField($name)) {
-      return AccessResult::forbidden()->addCacheableDependency($result);
-    }
-    $field = $media->get($name);
-    $result = $result->andIf($field->access('view', $account, TRUE));
-    if (!$result->isAllowed() || $field->getFieldDefinition()->getType() !== 'file' || count($field) !== 1) {
-      return AccessResult::forbidden()->addCacheableDependency($result);
-    }
-    $file = $field->first()->get('entity')->getValue();
-    if (!$file instanceof FileInterface) {
-      return AccessResult::forbidden()->addCacheableDependency($result);
-    }
-    $format = strtolower(pathinfo($file->getFilename(), PATHINFO_EXTENSION));
-    return $result->andIf(AccessResult::allowedIf(in_array($format, static::FORMATS, TRUE)))
-      ->addCacheableDependency($file);
-  }
-
-  /**
    * {@inheritdoc}
    */
   protected function blockAccess(AccountInterface $account) {
-    return $this->allowed($this->media(), $account);
+    return ModelMedia::inspect($this->media(), $account, static::FORMATS)['access'];
   }
 
   /**
@@ -116,12 +84,14 @@ class ModelBlock extends BlockBase implements ContainerFactoryPluginInterface {
    */
   public function blockForm($form, FormStateInterface $form_state): array {
     $media = $this->media();
+    $selectable = $media && $media->get('name')->access('view', $this->account)
+      && ModelMedia::inspect($media, $this->account, static::FORMATS)['access']->isAllowed();
     $form['model'] = [
       '#type' => 'entity_autocomplete',
       '#target_type' => 'media',
       '#title' => $this->t('3D model'),
       '#description' => $this->t('Choose published media with a single STL, OBJ, GLB or glTF file as its source.'),
-      '#default_value' => $this->allowed($media, $this->account)->isAllowed() ? $media : NULL,
+      '#default_value' => $selectable ? $media : NULL,
       '#required' => TRUE,
     ];
     $form['alternative'] = [
@@ -148,7 +118,7 @@ class ModelBlock extends BlockBase implements ContainerFactoryPluginInterface {
   public function blockValidate($form, FormStateInterface $form_state): void {
     $id = $form_state->getValue('model');
     $media = $id ? $this->manager->getStorage('media')->load($id) : NULL;
-    if (!$this->allowed($media, $this->account)->isAllowed()) {
+    if (!ModelMedia::inspect($media, $this->account, static::FORMATS)['access']->isAllowed()) {
       $form_state->setError($form['model'], $this->t('Choose published media with an accessible model of a supported type.'));
     }
   }
@@ -169,17 +139,18 @@ class ModelBlock extends BlockBase implements ContainerFactoryPluginInterface {
    */
   public function build(): array {
     $media = $this->media();
-    $access = $this->allowed($media, $this->account);
+    $model = ModelMedia::inspect($media, $this->account, static::FORMATS);
     $build = [];
-    CacheableMetadata::createFromObject($access)->applyTo($build);
-    if (!$media || !$access->isAllowed()) {
+    CacheableMetadata::createFromObject($model['access'])->applyTo($build);
+    if (!$media || !isset($model['field'])) {
       return $build;
     }
     if ($this->inPreview) {
-      return $build + ['preview' => ['#plain_text' => $media->label()]];
+      $label = $media->get('name')->access('view', $this->account, TRUE);
+      CacheableMetadata::createFromRenderArray($build)->addCacheableDependency($label)->applyTo($build);
+      return $build + ['preview' => ['#plain_text' => $label->isAllowed() ? $media->label() : $this->t('3D model')]];
     }
-    $field = $media->get($media->getSource()->getConfiguration()['source_field']);
-    $build['model'] = $field->view([
+    $build['model'] = $model['field']->view([
       'type' => 'models_3d_viewer',
       'label' => 'hidden',
       'settings' => ['renderer' => $this->configuration['renderer'] ?? 'three'],

@@ -1,0 +1,4 @@
+use models 3d mcp:
+  title: 'Use 3D Models MCP read tools'
+  description: 'Check an accessible published model for its format, size and translation. No file paths or download links.'
+  restrict access: true

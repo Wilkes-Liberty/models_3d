@@ -91,6 +91,19 @@ final class Viewer {
     }
     elseif (!$asset) {
       $renderer = 'three';
+      // Avoid fetching a large file when its local renderer cannot run.
+      $directory = \Drupal::root() . '/' . models_3d_library_path();
+      $loader = $format === 'obj' ? 'OBJLoader.js' : 'STLLoader.js';
+      foreach (['three.js', 'three.core.min.js', $loader] as $file) {
+        if (!is_readable($directory . $file) || !filesize($directory . $file)) {
+          unset($build['#attached'], $build['instructions']);
+          $build['unavailable'] = [
+            '#plain_text' => t('The 3D preview is unavailable. You can still read the description or download the file.'),
+          ];
+          $build['#attributes']['data-preview'] = 'unavailable';
+          break;
+        }
+      }
     }
     $build['#attributes']['data-renderer'] = $renderer;
     if ($asset) {

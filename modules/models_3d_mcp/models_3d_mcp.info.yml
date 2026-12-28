@@ -1,0 +1,9 @@
+name: '3D Models MCP'
+type: module
+description: 'Optional read access to 3D Models through Tool API and MCP Sentinel.'
+package: 'AI / MCP'
+core_version_requirement: ^11.4
+dependencies:
+  - models_3d:models_3d
+  - mcp_sentinel:mcp_sentinel (>=3.10.3)
+  - tool:tool (>=1.0.0-beta11)
