@@ -7,18 +7,27 @@ collapsed triangles, malformed glTF, unsupported variants and external
 resources without echoing file contents. A refused upload leaves the original
 bytes unchanged. Sidecar glTF stays on the staged package API. Viewer assets
 record lockfile versions in `js/vendor/NOTICE.txt` and can be rebuilt twice
-from `package-lock.json` with `npm run verify-assets`. Display access is
-rechecked for the formatter, Media block and private files after a file
-replacement, field restriction or withdrawal. Renderers announce which engine
-is in use and keep a text alternative when a bundle is missing. Keyboard
-controls wrap at 320 pixels and honor reduced motion. Help and an optional
-[Tour](https://www.drupal.org/project/tour) cover upload correction, description and fallback. The read-only
-[Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector)
-tool still returns no file URL after source access changes.
+from `package-lock.json` with `npm run verify-assets`. `VERIFY_OFFLINE=1`
+rebuilds from a populated local npm cache with the registry refused.
+
+Headless Chromium tests exercise Three.js, Babylon.js, VTK.js and
+model-viewer with a content security policy that allows local blob URLs.
+They cover keyboard navigation at 320 pixels, reduced motion and French
+control labels. Editors can place the Media block in Layout Builder and
+choose the formatter in Views.
+
+The formatter, Media block and private file delivery recheck access after
+file replacement, field restrictions or withdrawal. Renderers announce the
+active engine and keep a text alternative when a bundle is missing. Help
+and an optional [Tour](https://www.drupal.org/project/tour) explain how
+to correct an upload, add a description and provide a fallback. The
+read-only [Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector)
+tool withholds the file URL if the requester loses access.
 
 The setup tour targets the model Media type. Review any earlier tour
-configuration and rebuild Drupal caches after updating. Rebuild `js/vendor` from the lockfile
-before serving pages. No new permissions are granted.
+configuration and rebuild Drupal caches after updating. Rebuild
+`js/vendor` from the lockfile before serving pages. No new permissions
+are granted.
 
 ## 1.0.0-alpha3
 

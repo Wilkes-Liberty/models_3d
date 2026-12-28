@@ -84,10 +84,10 @@ final class MeshTest extends TestCase {
       $this->assertSame(ModelInspectionException::EXTERNAL, $exception->reason);
     }
 
-    stream_wrapper_register('models3dfixture', FixtureStreamWrapper::class);
+    stream_wrapper_register('mesh-fixture', FixtureStreamWrapper::class);
     FixtureStreamWrapper::$size = 134217729;
     FixtureStreamWrapper::$bytes = 'x';
-    $stream = fopen('models3dfixture://mesh', 'rb');
+    $stream = fopen('mesh-fixture://mesh', 'rb');
     try {
       Mesh::inspect($stream, 'stl');
       $this->fail('An oversized advertisement was accepted.');
@@ -97,7 +97,7 @@ final class MeshTest extends TestCase {
     }
     finally {
       fclose($stream);
-      stream_wrapper_unregister('models3dfixture');
+      stream_wrapper_unregister('mesh-fixture');
     }
   }
 

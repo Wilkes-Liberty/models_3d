@@ -151,8 +151,12 @@ such as extensions or non-triangle primitives, and missing staged resources.
 External `http`, `https` and relative sidecar URIs are refused and are not
 downloaded during inspection. Import sidecars with `GltfPackage::convert()`
 after the caller has staged private local files. Browser previews also reject
-external resource references. Verify that the
-site content security policy allows local blob URLs for model resources.
+external resource references. Google model-viewer fetches the local blob URL
+with the Fetch API and applies inline styles. A production policy must allow
+`connect-src` for `blob:` and `data:`, and `style-src 'unsafe-inline'`, in
+addition to same-origin scripts. Standalone glTF files fetch embedded
+`data:` buffers. If those directives are absent, the preview is unavailable
+and the description and download remain.
 
 ### Import a staged glTF package
 
