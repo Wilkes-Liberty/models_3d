@@ -198,28 +198,49 @@
         button(Drupal.t('Rotate right'), rotate('y', 0.25));
         button(Drupal.t('Tilt up'), rotate('x', -0.25));
         button(Drupal.t('Tilt down'), rotate('x', 0.25));
-        button(Drupal.t('Zoom in'), () => {
-          view.zoom = Math.min(2, view.zoom * 1.2);
+        // Only button actions update this viewer's live region. Resizing and
+        // repeated presses at a limit should not repeat an announcement.
+        const announce = (message) => {
+          if (!attempt.signal.aborted && status.textContent !== message) {
+            status.textContent = message;
+          }
+        };
+        const zoom = (factor) => () => {
+          view.zoom = Math.max(0.5, Math.min(2, view.zoom * factor));
           draw();
-        });
-        button(Drupal.t('Zoom out'), () => {
-          view.zoom = Math.max(0.5, view.zoom / 1.2);
+          const args = { '@percent': Math.round(view.zoom * 100) };
+          if (view.zoom === 2) {
+            announce(Drupal.t('Maximum zoom, @percent%.', args));
+          } else if (view.zoom === 0.5) {
+            announce(Drupal.t('Minimum zoom, @percent%.', args));
+          } else {
+            announce(Drupal.t('Zoom @percent%.', args));
+          }
+        };
+        button(Drupal.t('Zoom in'), zoom(1.2));
+        button(Drupal.t('Zoom out'), zoom(1 / 1.2));
+        const pan = (step) => () => {
+          view.pan = Math.max(-0.75, Math.min(0.75, view.pan + step));
           draw();
-        });
-        button(Drupal.t('Pan left'), () => {
-          view.pan = Math.max(-0.75, view.pan - 0.15);
-          draw();
-        });
-        button(Drupal.t('Pan right'), () => {
-          view.pan = Math.min(0.75, view.pan + 0.15);
-          draw();
-        });
+          if (view.pan === -0.75) {
+            announce(Drupal.t('Left pan limit reached.'));
+          } else if (view.pan === 0.75) {
+            announce(Drupal.t('Right pan limit reached.'));
+          } else {
+            announce(
+              step < 0 ? Drupal.t('Panned left.') : Drupal.t('Panned right.'),
+            );
+          }
+        };
+        button(Drupal.t('Pan left'), pan(-0.15));
+        button(Drupal.t('Pan right'), pan(0.15));
         button(Drupal.t('Reset view'), () => {
           view.x = 0;
           view.y = 0;
           view.zoom = 1;
           view.pan = 0;
           draw();
+          announce(Drupal.t('View reset. Zoom 100%.'));
         });
         status.textContent = Drupal.t(
           'Model ready. Use the buttons to change the view.',

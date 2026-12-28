@@ -170,8 +170,13 @@ enumerate private Media in the reusable item catalog.
 
 Run the Drupal PHPUnit suite for tests/src from a Drupal development site.
 Check keyboard operation at narrow and wide widths. Tab to View in 3D,
-press Enter and use the rotate, tilt, zoom and pan buttons. Reset view
-restores the initial orientation. Immediate loading should leave focus alone.
+press Enter and use the rotate, tilt, zoom and pan buttons. Each viewer
+announces the zoom percentage, including the 50% and 200% limits, and
+when panning reaches either edge. Reset view restores the initial position
+and announces 100% zoom. With two models on the page, verify that only
+the active viewer reports changes. Resizing the page or pressing the same
+button again at a limit should be quiet. Immediate loading should leave
+focus alone.
 Check the download and description with WebGL disabled. Unpublish the Media
 and confirm that the block disappears on the next page load.
 
@@ -190,17 +195,17 @@ returns the same unavailable response as a missing model. Test the policy
 with an ordinary reader before and after revocation. Use private storage
 for restricted files. Field access cannot recall a public file URL.
 
-## Optional audit and connector features
+## Optional audit logging and governed reads
 
-The base module works without a connector, MCP Sentinel or Audit Chain.
+The base module works without the [Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector), [MCP Sentinel](https://www.drupal.org/project/mcp_sentinel) or [Audit Chain](https://www.drupal.org/project/audit_chain).
 Both features below are off by default. Leave them disabled on sites that
 have no approval for the corresponding integration.
 
 - Use [Audit Chain](modules/models_3d_audit_chain/README.md) to record changes to model Media that use the viewer.
   This operates within Drupal and works without MCP.
 - Use the [read-only MCP tool](modules/models_3d_mcp/README.md) to check a visible model’s format and size.
-  Enable this only on approved sites with MCP Sentinel governance, a
-  verified identity, explicit read permissions and a connector mapping.
+  Enable this only on approved sites with [MCP Sentinel](https://www.drupal.org/project/mcp_sentinel) governance, a
+  verified identity, explicit read permissions and a site-specific tool mapping.
 
 Neither feature grants roles automatically. Review the requirements and
 privacy settings for each feature separately before enabling it.

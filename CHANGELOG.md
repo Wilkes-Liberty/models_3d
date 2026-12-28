@@ -1,5 +1,11 @@
 # 3D Models changes
 
+## 1.0.0-alpha3
+
+Viewer controls now announce the zoom level, pan limits and reset in the active viewer. Resizing the window does not repeat the announcement.
+
+Rebuild Drupal caches after updating. The update requires no new permissions or configuration. See [issue #6](https://git.drupalcode.org/project/models_3d/-/work_items/6) for the remaining work.
+
 ## 1.0.0-alpha2
 
 Validate packaged glTF resources and improve viewer cancellation, retry and cleanup. A restricted metadata endpoint checks publication, translation, source, download and individual field access. Field Guard policies apply through Drupal field access. Rebuild the JavaScript libraries from the lockfile before serving pages.
