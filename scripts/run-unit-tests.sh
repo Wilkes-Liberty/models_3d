@@ -4,7 +4,7 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 phpunit=${PHPUNIT:-}
 if [ -z "$phpunit" ]; then
-  for candidate in "$root/vendor/bin/phpunit" /tmp/models-3d-tools/vendor/bin/phpunit /tmp/drupal-models-3d/vendor/bin/phpunit; do
+  for candidate in "$root/vendor/bin/phpunit" /tmp/models-3d-tools/vendor/bin/phpunit /tmp/drupal-models-3d/vendor/bin/phpunit /tmp/drupal11-models-3d/vendor/bin/phpunit /tmp/drupal10-models-3d/vendor/bin/phpunit; do
     if [ -x "$candidate" ]; then
       phpunit=$candidate
       break

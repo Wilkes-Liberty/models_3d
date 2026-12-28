@@ -1,3 +1,4 @@
+aperçu
 arcgis
 babylonjs
 Cerda
@@ -11,6 +12,8 @@ Gltf
 kitware
 langcode
 modèle
+paliers
+panoramique
 nendfacet
 nendloop
 nendsolid
@@ -22,5 +25,7 @@ Vlength
 Vsize
 Vtype
 Vversion
+playwright
+swiftshader
 wilkesliberty
 wkid

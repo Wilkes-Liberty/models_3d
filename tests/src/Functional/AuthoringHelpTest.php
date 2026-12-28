@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\models_3d\Functional;
 
 use Drupal\field\Entity\FieldConfig;
+use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\Tests\BrowserTestBase;
 use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
 use Drupal\Tests\models_3d\Traits\ModelFixturesTrait;
@@ -105,6 +106,59 @@ final class AuthoringHelpTest extends BrowserTestBase {
     $description->setValue('Right triangle in the XY plane. Units are meters. Synthetic fixture with no client data.');
     $this->getSession()->getPage()->pressButton('Save');
     $this->assertSession()->pageTextContains('Licensed triangle');
+  }
+
+  /**
+   * Shows the French correction when the interface language is French.
+   */
+  public function testFrenchValidationMessage(): void {
+    ConfigurableLanguage::createFromLangcode('fr')->save();
+    $this->config('language.negotiation')
+      ->set('url.prefixes', ['en' => '', 'fr' => 'fr'])
+      ->save();
+    $this->container->get('language_negotiator')->saveConfiguration('language_interface', [
+      'language-url' => -8,
+      'language-selected' => 12,
+    ]);
+    $this->container->get('router.builder')->rebuild();
+    $this->resetAll();
+    $type = $this->createMediaType('file', ['id' => 'modele']);
+    $name = $type->getSource()->getConfiguration()['source_field'];
+    FieldConfig::loadByName('media', 'modele', $name)
+      ->setSetting('file_extensions', 'obj stl glb gltf')
+      ->setSetting('description_field', TRUE)
+      ->save();
+    $this->container->get('entity_display.repository')
+      ->getFormDisplay('media', 'modele')
+      ->setComponent($name, ['type' => 'models_3d_upload'])
+      ->save();
+    $this->drupalPlaceBlock('system_main_block');
+    $this->drupalPlaceBlock('system_messages_block');
+    $account = $this->drupalCreateUser([
+      'access content',
+      'create modele media',
+      'view media',
+    ]);
+    $this->drupalLogin($account);
+    $source = $this->container->get('locale.storage')->createString([
+      'source' => 'A face refers to a missing vertex. Export triangular faces that use only vertices listed in this file.',
+    ])->save();
+    $this->container->get('locale.storage')->createTranslation([
+      'lid' => $source->lid,
+      'language' => 'fr',
+      'translation' => 'Une face pointe vers un sommet manquant.',
+    ])->save();
+    $this->resetAll();
+    $directory = $this->container->get('file_system')->realpath('public://');
+    $invalid = $directory . '/fr-invalid.obj';
+    file_put_contents($invalid, "f 1 2 3\n");
+    $this->drupalGet('fr/media/add/modele');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->getSession()->getPage()->attachFileToField('files[' . $name . '_0]', $invalid);
+    $this->getSession()->getPage()->pressButton('Upload');
+    $this->assertSession()->pageTextContains('Une face pointe vers un sommet manquant.');
+    $this->assertSession()->pageTextNotContains('A face refers to a missing vertex');
+    $this->assertSame("f 1 2 3\n", file_get_contents($invalid));
   }
 
   /**

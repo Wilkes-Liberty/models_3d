@@ -16,7 +16,8 @@ viewer-build:
   image: node:22-bookworm-slim
   script:
     - npm ci --ignore-scripts --no-fund --no-audit
-    - npm run build
+    - VERIFY_OFFLINE=1 npm run verify-assets
+    - test -s js/vendor/NOTICE.txt
     - test -s js/vendor/babylon.js
     - test -s js/vendor/three.js
     - test -s js/vendor/STLLoader.js
