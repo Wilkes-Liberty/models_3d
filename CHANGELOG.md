@@ -1,6 +1,11 @@
 # 3D Models changes
 
-## 1.0.0-beta1
+## 1.0.0-beta2
+
+This is the first published beta. The beta1 tag was held after the second
+configuration import failed during testing. The lifecycle test now submits
+both imports through Drupal’s synchronization form and verifies each result.
+The viewer and file handling code is unchanged from that tag.
 
 Validation names empty files, oversize uploads, overlong lines, bad indices,
 collapsed triangles, malformed glTF, unsupported variants and external

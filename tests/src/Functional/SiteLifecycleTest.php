@@ -62,7 +62,9 @@ final class SiteLifecycleTest extends BrowserTestBase {
     $this->assertSession()->statusCodeEquals(200);
     $this->assertSession()->buttonExists('Import all');
     $this->assertSession()->pageTextContains('system.site');
-    $this->configImporter()->import();
+    // Each submission uses the active site's own container and importer.
+    $this->submitForm([], 'Import all');
+    $this->assertSession()->pageTextContains('The configuration was imported successfully.');
     $this->rebuildContainer();
   }
 
@@ -80,6 +82,7 @@ final class SiteLifecycleTest extends BrowserTestBase {
     $this->assertSame($original_name, $this->config('system.site')->get('name'));
 
     $this->config('system.site')->set('name', 'Changed twice')->save();
+    $this->assertSame('Changed twice', $this->config('system.site')->get('name'));
     $this->copyToSync($first);
     $this->importAll();
     $this->assertSame($original_name, $this->config('system.site')->get('name'));
