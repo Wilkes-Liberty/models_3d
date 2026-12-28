@@ -27,9 +27,13 @@ documented build, run `npm run verify-assets` to rebuild twice from
 `package-lock.json` and compare hashes. `VERIFY_OFFLINE=1 npm run verify-assets`
 repeats the build from the npm cache.
 
-Deploy js/vendor with the module, including NOTICE.txt and all license files. Do not deploy
+Deploy js/vendor with the module, including NOTICE.txt, license files and
+the decoder files under js/vendor/decoders. Do not deploy
 node_modules. The build copies the pinned Three.js ES modules, rewrites their
-imports to local paths and produces separate local bundles for the other renderers.
+imports to local paths, strips source map comments and produces separate local
+bundles for the other renderers. Draco and Basis decoder files stay next to
+the bundles so Google model-viewer does not request missing maps or remote
+decoder URLs.
 Each placement loads only its selected rendering library. No third-party hosting or import map is
 required. Sites that already provide these files can implement
 hook_models_3d_library_path_alter() instead. Check Reports → Status report

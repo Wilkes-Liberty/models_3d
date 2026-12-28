@@ -11,6 +11,7 @@ boutons
 Cerda
 chargement
 docblocks
+Draco
 droite
 ebin
 endfacet
@@ -23,6 +24,7 @@ Gltf
 haut
 indisponible
 kitware
+ktx2
 langcode
 limite
 manquant
@@ -47,6 +49,7 @@ seekable
 sommet
 sont
 swiftshader
+transcoder
 télécharger
 unconfigured
 updatedb
@@ -55,6 +58,7 @@ utilisez
 Vlength
 voir
 vous
+wasm
 Vsize
 Vtype
 Vversion

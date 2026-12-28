@@ -1,5 +1,16 @@
 # 3D Models changes
 
+## Unreleased
+
+Refused uploads on the 3D model widget name the source field instead of
+showing a generic empty-value message. The Media add form, custom managed
+file form and Media block form keep visible titles and descriptions. The
+viewer build strips source maps and ships local Draco and Basis decoder
+files so the preview does not request missing maps or remote decoder URLs.
+
+Rebuild `js/vendor` from the lockfile and clear Drupal caches after
+updating.
+
 ## 1.0.0-beta2
 
 This is the first published beta. The beta1 tag was held after the second

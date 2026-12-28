@@ -32,6 +32,11 @@ const required = [
   'babylon.js',
   'vtk.js',
   'model-viewer.js',
+  'decoders/draco/draco_decoder.js',
+  'decoders/draco/draco_decoder.wasm',
+  'decoders/draco/draco_wasm_wrapper.js',
+  'decoders/basis/basis_transcoder.js',
+  'decoders/basis/basis_transcoder.wasm',
   'LICENSE.txt',
   'BABYLON-LICENSE.md',
   'VTK-LICENSE.txt',
@@ -61,15 +66,26 @@ function run(args, extraEnv = {}) {
   });
 }
 
-function hashes() {
+function collectFiles(directory, prefix = '') {
   const files = {};
-  for (const name of readdirSync(vendor).sort()) {
-    const path = join(vendor, name);
-    if (!statSync(path).isFile()) {
+  for (const name of readdirSync(directory).sort()) {
+    const path = join(directory, name);
+    const relative = prefix ? prefix + '/' + name : name;
+    if (statSync(path).isDirectory()) {
+      Object.assign(files, collectFiles(path, relative));
       continue;
     }
-    files[name] = createHash('sha256').update(readFileSync(path)).digest('hex');
+    const bytes = readFileSync(path);
+    if (name.endsWith('.js') && /sourceMappingURL=/.test(bytes.toString('utf8'))) {
+      throw new Error(relative + ' still points at a source map');
+    }
+    files[relative] = createHash('sha256').update(bytes).digest('hex');
   }
+  return files;
+}
+
+function hashes() {
+  const files = collectFiles(vendor);
   for (const name of required) {
     if (!files[name]) {
       throw new Error('Missing built file: ' + name);

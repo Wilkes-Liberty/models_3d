@@ -96,6 +96,7 @@ final class ViewerTest extends KernelTestBase {
           $this->assertContains('models_3d/gltf', $build['#attached']['library']);
           if (models_3d_asset('model-viewer.js')) {
             $this->assertSame('Preview uses Google model-viewer.', (string) $build['engine']['#value']);
+            $this->assertDecoderSettings($build);
           }
           else {
             $this->assertArrayNotHasKey('engine', $build);
@@ -117,7 +118,48 @@ final class ViewerTest extends KernelTestBase {
             default => 'Preview uses Three.js.',
           };
           $this->assertSame($label, (string) $build['engine']['#value']);
+          $this->assertDecoderSettings($build);
         }
+      }
+    }
+  }
+
+  /**
+   * Local decoder URLs are advertised only when the built files exist.
+   */
+  public function testDecoderLibraryPaths(): void {
+    $file = Url::fromUri('base:sample.glb');
+    $build = Viewer::build($file, 'glb', 'Sample', 'A hollow cone.');
+    $this->assertDecoderSettings($build);
+    $libraries = $this->container->get('library.discovery')->getLibrariesByExtension('models_3d');
+    foreach (['three', 'babylon_engine', 'vtk_engine', 'model_viewer'] as $name) {
+      if (isset($libraries[$name])) {
+        $this->assertNotEmpty($libraries[$name]['js']);
+      }
+    }
+  }
+
+  /**
+   * Asserts decoder settings match the files deployed next to the viewer.
+   */
+  private function assertDecoderSettings(array $build): void {
+    if (!isset($build['#attached']['drupalSettings'])) {
+      return;
+    }
+    $settings = $build['#attached']['drupalSettings']['models3dDecoders'] ?? NULL;
+    $this->assertIsArray($settings);
+    $directory = models_3d_library_path();
+    $root = \Drupal::root();
+    foreach ([
+      'draco' => 'decoders/draco/draco_decoder.wasm',
+      'ktx2' => 'decoders/basis/basis_transcoder.wasm',
+    ] as $key => $file) {
+      $path = $directory . $file;
+      if (is_readable($root . '/' . $path) && filesize($root . '/' . $path)) {
+        $this->assertSame(base_path() . dirname($path) . '/', $settings[$key]);
+      }
+      else {
+        $this->assertArrayNotHasKey($key, $settings);
       }
     }
   }
