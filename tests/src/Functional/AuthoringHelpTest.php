@@ -44,6 +44,22 @@ final class AuthoringHelpTest extends BrowserTestBase {
   }
 
   /**
+   * Serves the module Help page and links to the setup topic.
+   */
+  public function testModuleHelpPage(): void {
+    $this->drupalPlaceBlock('system_main_block');
+    $this->drupalLogin($this->drupalCreateUser(['access help pages']));
+    $this->drupalGet('admin/help/models_3d');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->pageTextContains('3D Models validates and displays interactive STL, OBJ, GLB and glTF models');
+    $this->assertSession()->linkExists('Publishing an accessible 3D model');
+    $this->assertSession()->elementExists('css', 'a[href*="/admin/help/topic/models_3d.setup"]');
+    $this->clickLink('Publishing an accessible 3D model');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->pageTextContains('Prepare the viewer');
+  }
+
+  /**
    * Completes the authoring task with Help present and Tour absent.
    */
   public function testAuthoringWithoutTour(): void {
