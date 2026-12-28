@@ -20,7 +20,13 @@ In the module directory, build the local viewer during deployment.
     npm ci --ignore-scripts
     npm run build
 
-Deploy js/vendor with the module, including all license files. Do not deploy
+A distribution without `js/vendor` still enables the module. Descriptions and
+downloads work. The status report lists missing preview files. After the
+documented build, run `npm run verify-assets` to rebuild twice from
+`package-lock.json` and compare hashes. `VERIFY_OFFLINE=1 npm run verify-assets`
+repeats the build from the npm cache.
+
+Deploy js/vendor with the module, including NOTICE.txt and all license files. Do not deploy
 node_modules. The build copies the pinned Three.js ES modules, rewrites their
 imports to local paths and produces separate local bundles for the other renderers.
 Each placement loads only its selected rendering library. No third-party hosting or import map is
@@ -43,7 +49,18 @@ bundles appear. The surface renderer falls back to Three.js if its bundle is
 removed. For glTF, deploy js/vendor/model-viewer.js. The viewer reuses a
 registered model-viewer element if present. If the preview is unavailable, visitors can still read
 the description and download the file. Clear the Drupal cache after deploying new bundles.
-The standalone preview has no dependency on the ArcGIS SDK.
+The standalone preview has no dependency on the [ArcGIS](https://www.drupal.org/project/arcgis) SDK.
+
+| Combination | Result |
+| --- | --- |
+| STL or OBJ + Three.js | Default local surface preview |
+| STL or OBJ + Babylon.js | Lit surface preview when `babylon.js` is deployed |
+| STL or OBJ + VTK.js | Polygon preview when `vtk.js` is deployed |
+| STL or OBJ + missing optional bundle | Falls back to Three.js, then to description and download |
+| GLB or glTF + model-viewer | Local preview when `model-viewer.js` is deployed |
+| GLB or glTF + surface renderer setting | Ignored; model-viewer is used |
+| GLB or glTF + missing model-viewer | Description and download only |
+| GLB or glTF + [ArcGIS](https://www.drupal.org/project/arcgis) scene | Optional placement in an approved scene |
 
 ## Configure a model
 
@@ -120,7 +137,12 @@ triangle coordinates and the active node hierarchy. An out-of-range index,
 nonfinite position or collapsed triangle prevents acceptance. A model may contain and draw
 up to one million triangles. A mesh used by several nodes counts each time.
 This is not a full glTF conformance validator.
-Browser previews also reject external resource references. Verify that the
+Inspection distinguishes truncated or malformed files, unsupported variants
+such as extensions or non-triangle primitives, and missing staged resources.
+External `http`, `https` and relative sidecar URIs are refused and are not
+downloaded during inspection. Import sidecars with `GltfPackage::convert()`
+after the caller has staged private local files. Browser previews also reject
+external resource references. Verify that the
 site content security policy allows local blob URLs for model resources.
 
 ### Import a staged glTF package
@@ -158,8 +180,17 @@ over one million vertices or faces. Set lower limits for constrained devices.
 
 The widget checks its own uploads. For imports and custom forms use the
 ModelMesh file validation constraint or call Mesh::inspect() on a seekable
-local stream. Review existing files before enabling the formatter. Geometry
-validation cannot verify provenance, scientific accuracy or malware safety.
+local stream. A refused file is left unchanged. Review existing files before
+enabling the formatter. Geometry validation cannot verify provenance,
+scientific accuracy or malware safety.
+
+## Scientific models
+
+Use a licensed, non-client sample. Record provenance, units, resolution and
+attribution in the Media description and in the placement text alternative.
+WGS84 coordinates on the optional [ArcGIS](https://www.drupal.org/project/arcgis)
+block are decimal degrees. Repeat ordinary viewing with the standalone viewer
+so a missing scene integration still leaves a meaningful alternative.
 
 ## Integrate and verify
 
@@ -168,14 +199,22 @@ the block for placement reporting when enabled. The integration does not
 enumerate private Media in the reusable item catalog.
 
 Run the Drupal PHPUnit suite for tests/src from a Drupal development site.
-Check keyboard operation at narrow and wide widths. Tab to View in 3D,
-press Enter and use the rotate, tilt, zoom and pan buttons. Each viewer
-announces the zoom percentage, including the 50% and 200% limits. It also
-announces when panning reaches either edge. Reset view restores the initial position
-and announces 100% zoom. With two models on the page, verify that only
-the active viewer reports changes. Resizing the page or pressing the same
-button again at a limit should produce no further announcement. If the
+From the module directory, `npm test` covers viewer controls without WebGL.
+Check keyboard operation at narrow and wide widths, including 320 pixels.
+Tab to View in 3D, press Enter and use the rotate, tilt, zoom and pan buttons.
+Each viewer announces the zoom percentage, including the 50% and 200% limits.
+It also announces when panning reaches either edge. Reset view restores the
+initial position and announces 100% zoom. With two models on the page, verify
+that only the active viewer reports changes. Resizing the page or pressing the
+same button again at a limit should produce no further announcement. If the
 model loads immediately, keyboard focus should stay where it was.
+With reduced motion enabled, rotation uses smaller steps and the ready
+announcement says so.
+
+Physical phones, tablets, hardware WebGL limits and a live
+[Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector)
+session are not a substitute for these automated checks and remain a manual
+lab step.
 
 Check the download and description with WebGL disabled. Unpublish the Media
 and confirm that the block disappears on the next page load.

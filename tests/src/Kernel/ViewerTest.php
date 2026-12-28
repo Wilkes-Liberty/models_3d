@@ -21,7 +21,15 @@ final class ViewerTest extends KernelTestBase {
   /**
    * {@inheritdoc}
    */
-  protected static $modules = ['system', 'models_3d', 'field', 'user', 'file', 'entity_test'];
+  protected static $modules = ['system', 'models_3d', 'field', 'user', 'file', 'entity_test', 'block'];
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    $this->installConfig(['system']);
+  }
 
   /**
    * An unreferenced private file must not leak through a field preview.
@@ -60,6 +68,18 @@ final class ViewerTest extends KernelTestBase {
   }
 
   /**
+   * The formatter remains available to Views and Layout Builder.
+   */
+  public function testFormatterDiscovery(): void {
+    $definition = $this->container->get('plugin.manager.field.formatter')
+      ->getDefinition('models_3d_viewer');
+    $this->assertContains('file', $definition['field_types']);
+    $block = $this->container->get('plugin.manager.block')
+      ->getDefinition('models_3d_viewer');
+    $this->assertSame('Media', (string) $block['category']);
+  }
+
+  /**
    * A missing bundle must leave an accessible description and download.
    */
   public function testRenderers(): void {
@@ -74,6 +94,7 @@ final class ViewerTest extends KernelTestBase {
         if (in_array($format, ['glb', 'gltf'], TRUE)) {
           $this->assertSame('google', $build['#attributes']['data-renderer']);
           $this->assertContains('models_3d/gltf', $build['#attached']['library']);
+          $this->assertSame('Preview uses Google model-viewer.', (string) $build['engine']['#value']);
           continue;
         }
         $expected = $choice !== 'three' && models_3d_asset($choice . '.js') ? $choice : 'three';
@@ -81,9 +102,16 @@ final class ViewerTest extends KernelTestBase {
         if ($expected === 'three' && !is_readable($path . 'three.js')) {
           $this->assertArrayNotHasKey('#attached', $build);
           $this->assertArrayHasKey('unavailable', $build);
+          $this->assertArrayNotHasKey('engine', $build);
         }
         else {
           $this->assertSame(['models_3d/viewer'], $build['#attached']['library']);
+          $label = match ($expected) {
+            'babylon' => 'Preview uses Babylon.js.',
+            'vtk' => 'Preview uses VTK.js.',
+            default => 'Preview uses Three.js.',
+          };
+          $this->assertSame($label, (string) $build['engine']['#value']);
         }
       }
     }

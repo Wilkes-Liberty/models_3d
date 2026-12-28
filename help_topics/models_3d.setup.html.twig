@@ -3,21 +3,21 @@ label: 'Publishing an accessible 3D model'
 top_level: true
 ---
 {% set destination %}{% trans %}Status report{% endtrans %}{% endset %}
-<p>{% trans %}Expand each step for instructions. If you have access to the status report, you can open it at the end of this guide.{% endtrans %}</p>
+<p>{% trans %}Expand each step for instructions. If you have access to the status report, you can open it at the end of this guide. An optional Tour may highlight the upload form when the Tour module is enabled. The same steps work when Tour is absent.{% endtrans %}</p>
 <details open>
   <summary>{% trans %}1. Prepare the viewer{% endtrans %}</summary>
-  <p>{% trans %}Ask the deployment team to build and deploy the local viewer libraries using the module README. Check the status report below before uploading.{% endtrans %}</p>
+  <p>{% trans %}Ask the deployment team to build and deploy the local viewer libraries using the module README. If the preview libraries are missing, visitors can still read the description and download the file. Check the status report below before uploading.{% endtrans %}</p>
 </details>
 <details>
   <summary>{% trans %}2. Set up storage{% endtrans %}</summary>
-  <p>{% trans %}Create a File field and allow only the model formats you intend to accept. Choose the 3D model formatter. For Layout Builder, prepare published Media with one supported source file.{% endtrans %}</p>
+  <p>{% trans %}Create a File field and allow only the model formats you intend to accept. Choose the 3D model upload widget and the 3D model formatter. For Layout Builder, prepare published Media with one supported source file. Use private storage for restricted files.{% endtrans %}</p>
 </details>
 <details>
   <summary>{% trans %}3. Describe the model{% endtrans %}</summary>
-  <p>{% trans %}Upload a supported STL, OBJ, GLB or self-contained glTF file. Explain the shape, scale and important features. Include measurement units and a source readers can verify.{% endtrans %}</p>
+  <p>{% trans %}Upload a supported STL, OBJ, GLB or self-contained glTF file. If validation names a missing vertex, collapsed triangle or external resource, export a corrected file. The refused upload does not replace an existing file. Explain the shape, scale, units, resolution and a source readers can verify. Add a still image next to the model if a poster is required.{% endtrans %}</p>
 </details>
 <details>
   <summary>{% trans %}4. Test the controls{% endtrans %}</summary>
-  <p>{% trans %}Open the saved page. Use Tab to reach the controls and Enter or Space to activate them. Check rotation and listen for the zoom percentage and pan limits. Reset the view and confirm that the viewer announces 100% zoom. Check the description and original download. Test the text alternative without JavaScript.{% endtrans %}</p>
+  <p>{% trans %}Open the saved page. Use Tab to reach the controls and Enter or Space to activate them. Check rotation, tilt, zoom, pan and reset. Listen for the zoom percentage and pan limits. With two models, only the active viewer should announce changes. Check the description and original download. Test the text alternative without JavaScript, without WebGL and at a 320 pixel width.{% endtrans %}</p>
 </details>
 <p>{{ help_route_link(destination, 'system.status') }}</p>

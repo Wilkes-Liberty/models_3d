@@ -4,6 +4,9 @@ namespace Drupal\Tests\models_3d\Unit;
 
 use Drupal\models_3d\GltfPackage;
 use Drupal\models_3d\Mesh;
+use Drupal\models_3d\MissingResourceException;
+use Drupal\models_3d\ModelInspectionException;
+use Drupal\Tests\models_3d\Traits\ModelFixturesTrait;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -13,6 +16,8 @@ use PHPUnit\Framework\TestCase;
  */
 #[\PHPUnit\Framework\Attributes\Group('models_3d')]
 final class GltfPackageTest extends TestCase {
+
+  use ModelFixturesTrait;
 
   /**
    * Staged fixtures with unrelated physical names.
@@ -103,12 +108,42 @@ final class GltfPackageTest extends TestCase {
   }
 
   /**
+   * Sidecar glTF is converted from staged files and refused as a single upload.
+   */
+  public function testSidecarIsSeparateFromSingleFile(): void {
+    $stream = fopen('php://memory', 'w+b');
+    fwrite($stream, file_get_contents($this->files['set/plane.gltf']));
+    try {
+      Mesh::inspect($stream, 'gltf');
+      $this->fail('A sidecar descriptor was accepted as a single-file upload.');
+    }
+    catch (ModelInspectionException $exception) {
+      $this->assertSame(ModelInspectionException::EXTERNAL, $exception->reason);
+    }
+    finally {
+      fclose($stream);
+    }
+    $json = GltfPackage::convert($this->files);
+    $stream = fopen('php://memory', 'w+b');
+    fwrite($stream, $json);
+    $this->assertSame(1, Mesh::inspect($stream, 'gltf'));
+    fclose($stream);
+  }
+
+  /**
    * Disallows missing, ambiguous or unsupported package members and URLs.
    */
   public function testRejectedResources(): void {
     $files = $this->files;
     unset($files['set/mesh.bin']);
-    $this->reject($files);
+    try {
+      GltfPackage::convert($files);
+      $this->fail('A missing sidecar buffer was accepted.');
+    }
+    catch (MissingResourceException $exception) {
+      $this->assertSame('set/mesh.bin', $exception->member);
+      $this->assertSame('Missing local model resource.', $exception->getMessage());
+    }
     foreach (['other.gltf', 'extra.bin', '../outside.bin', 'set/MESH.bin'] as $extra) {
       $this->reject($this->files + [$extra => $this->files['set/mesh.bin']]);
     }

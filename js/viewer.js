@@ -100,11 +100,17 @@
     const lifetime = new AbortController();
     viewers.set(root, lifetime);
     const panel = document.createElement('div');
+    panel.className = 'models-3d__controls';
     root.insertBefore(panel, root.querySelector('.models-3d__download'));
     lifetime.signal.addEventListener('abort', () => panel.remove());
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
     panel.append(status);
+    const reduced =
+      typeof matchMedia === 'function' &&
+      matchMedia('(prefers-reduced-motion: reduce)').matches;
+    root.dataset.reducedMotion = reduced ? 'true' : 'false';
+    const step = reduced ? 0.1 : 0.25;
     if (
       root.dataset.renderer === 'google' &&
       !settings.models3dEngines?.google &&
@@ -194,10 +200,10 @@
           view[axis] += angle;
           draw();
         };
-        const left = button(Drupal.t('Rotate left'), rotate('y', -0.25));
-        button(Drupal.t('Rotate right'), rotate('y', 0.25));
-        button(Drupal.t('Tilt up'), rotate('x', -0.25));
-        button(Drupal.t('Tilt down'), rotate('x', 0.25));
+        const left = button(Drupal.t('Rotate left'), rotate('y', -step));
+        button(Drupal.t('Rotate right'), rotate('y', step));
+        button(Drupal.t('Tilt up'), rotate('x', -step));
+        button(Drupal.t('Tilt down'), rotate('x', step));
         // Only button actions update this viewer's live region. Resizing and
         // repeated presses at a limit should not repeat an announcement.
         const announce = (message) => {
@@ -242,9 +248,11 @@
           draw();
           announce(Drupal.t('View reset. Zoom 100%.'));
         });
-        status.textContent = Drupal.t(
-          'Model ready. Use the buttons to change the view.',
-        );
+        status.textContent = reduced
+          ? Drupal.t(
+              'Model ready. Reduced motion is on. Use the buttons to change the view in steps.',
+            )
+          : Drupal.t('Model ready. Use the buttons to change the view.');
         if (moveFocus) {
           left.focus();
         }

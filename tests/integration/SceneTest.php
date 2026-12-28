@@ -6,6 +6,7 @@ use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
 use Drupal\Tests\BrowserTestBase;
 use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
+use Drupal\Tests\models_3d\Traits\ModelFixturesTrait;
 
 /**
  * Exercises optional scene placement and revocation.
@@ -16,6 +17,7 @@ use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
 final class SceneTest extends BrowserTestBase {
 
   use MediaTypeCreationTrait;
+  use ModelFixturesTrait;
 
   /**
    * {@inheritdoc}
@@ -97,6 +99,39 @@ final class SceneTest extends BrowserTestBase {
     $media->setUnpublished()->save();
     $this->drupalGet('user');
     $assert->responseNotContains('shape.gltf');
+  }
+
+  /**
+   * Ordinary model viewing still works when the scene submodule is enabled.
+   */
+  public function testStandaloneViewerWithoutScene(): void {
+    $type = $this->createMediaType('file', ['id' => 'model']);
+    $name = $type->getSource()->getConfiguration()['source_field'];
+    $uri = 'public://standalone.glb';
+    file_put_contents($uri, self::triangleGlb());
+    $file = File::create(['uri' => $uri, 'filename' => 'standalone.glb', 'status' => 1]);
+    $this->assertCount(0, $this->container->get('file.validator')->validate($file, ['ModelMesh' => []]));
+    $file->save();
+    $media = Media::create([
+      'bundle' => 'model',
+      'name' => 'Standalone triangle',
+      'status' => 1,
+      $name => ['target_id' => $file->id()],
+    ]);
+    $media->save();
+    $this->drupalPlaceBlock('models_3d_viewer', [
+      'media_uuid' => $media->uuid(),
+      'alternative' => 'Synthetic right triangle. Units are meters. No geographic scene.',
+      'loading' => 'request',
+      'renderer' => 'three',
+    ]);
+    $this->drupalLogin($this->drupalCreateUser(['view media']));
+    $this->drupalGet('user');
+    $assert = $this->assertSession();
+    $assert->elementExists('css', '.models-3d[data-format="glb"][data-renderer="google"]');
+    $assert->elementNotExists('css', '[data-model-placement]');
+    $assert->pageTextContains('Synthetic right triangle');
+    $assert->linkExists('Download standalone.glb (GLB)');
   }
 
 }

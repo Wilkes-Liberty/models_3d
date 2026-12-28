@@ -1,0 +1,7 @@
+name: '3D Models form test'
+type: module
+description: 'Provides a custom form that uses the model mesh constraint.'
+package: Testing
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - models_3d:models_3d

@@ -7,6 +7,7 @@ use Drupal\field\Entity\FieldConfig;
 use Drupal\media\Entity\Media;
 use Drupal\Tests\BrowserTestBase;
 use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
+use Drupal\Tests\models_3d\Traits\ModelFixturesTrait;
 
 /**
  * Verifies model validation, display and withdrawal in a Drupal installation.
@@ -17,6 +18,7 @@ use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
 final class ModelTest extends BrowserTestBase {
 
   use MediaTypeCreationTrait;
+  use ModelFixturesTrait;
 
   /**
    * {@inheritdoc}
@@ -29,7 +31,7 @@ final class ModelTest extends BrowserTestBase {
   protected $defaultTheme = 'stark';
 
   /**
-   * Submits an invalid file in the configured Media upload widget.
+   * Submits ASCII STL, binary STL and OBJ through the Media upload widget.
    */
   public function testWidget(): void {
     $type = $this->createMediaType('file', ['id' => 'model']);
@@ -37,7 +39,7 @@ final class ModelTest extends BrowserTestBase {
     /** @var \Drupal\field\Entity\FieldConfig $field */
     $field = FieldConfig::loadByName('media', 'model', $name);
     $field
-      ->setSetting('file_extensions', 'obj stl')
+      ->setSetting('file_extensions', 'obj stl glb gltf')
       ->setSetting('description_field', TRUE)
       ->save();
     $this->container->get('entity_display.repository')
@@ -47,18 +49,31 @@ final class ModelTest extends BrowserTestBase {
     $this->drupalPlaceBlock('system_main_block');
     $this->drupalPlaceBlock('system_messages_block');
     $this->drupalLogin($this->drupalCreateUser(['create model media', 'view media']));
+    $directory = $this->container->get('file_system')->realpath('public://');
+    $invalid = $directory . '/invalid.obj';
+    file_put_contents($invalid, "f 1 2 3\n");
     $this->drupalGet('media/add/model');
     $this->assertSession()->statusCodeEquals(200);
-    $file = $this->container->get('file_system')->realpath('public://') . '/invalid.obj';
-    file_put_contents($file, "f 1 2 3\n");
-    $this->getSession()->getPage()->attachFileToField('files[' . $name . '_0]', $file);
+    $this->getSession()->getPage()->attachFileToField('files[' . $name . '_0]', $invalid);
     $this->getSession()->getPage()->pressButton('Upload');
-    $this->assertSession()->pageTextContains('Upload a complete STL');
-    file_put_contents($file, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
-    $this->getSession()->getPage()->attachFileToField('files[' . $name . '_0]', $file);
-    $this->getSession()->getPage()->pressButton('Upload');
-    $this->assertSession()->pageTextNotContains('Upload a complete STL');
-    $this->assertSession()->buttonExists('Remove');
+    $this->assertSession()->pageTextContains('A face refers to a missing vertex');
+    $this->assertSame("f 1 2 3\n", file_get_contents($invalid));
+    $this->assertSession()->buttonNotExists('Remove');
+    foreach ([
+      ['triangle.obj', self::triangleObj()],
+      ['triangle.stl', self::asciiStl()],
+      ['solid.stl', self::binaryStl()],
+    ] as [$filename, $bytes]) {
+      $path = $directory . '/' . $filename;
+      file_put_contents($path, $bytes);
+      $this->drupalGet('media/add/model');
+      $this->getSession()->getPage()->attachFileToField('files[' . $name . '_0]', $path);
+      $this->getSession()->getPage()->pressButton('Upload');
+      $this->assertSession()->pageTextNotContains('Upload a complete STL');
+      $this->assertSession()->pageTextNotContains('A face refers to a missing vertex');
+      $this->assertSession()->buttonExists('Remove');
+      $this->assertSame($bytes, file_get_contents($path));
+    }
   }
 
   /**

@@ -3,7 +3,9 @@
   "private": true,
   "license": "GPL-2.0-or-later",
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "test": "node --test tests/viewer-lifecycle.test.cjs tests/gltf-inspect.test.cjs",
+    "verify-assets": "node scripts/verify-viewer-assets.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "9.40.0",

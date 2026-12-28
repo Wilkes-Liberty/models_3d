@@ -17,14 +17,16 @@ final class Mesh {
    */
   public static function inspect($file, string $format): int {
     $size = fstat($file)['size'];
-    self::check($size > 0 && $size <= 134217728 && rewind($file));
+    self::check($size > 0, ModelInspectionException::EMPTY);
+    self::check($size <= 134217728, ModelInspectionException::TOO_LARGE);
+    self::check(rewind($file));
     if (in_array($format, ['glb', 'gltf'], TRUE)) {
       return Gltf::inspect($file, $size, $format === 'glb');
     }
     if ($format === 'obj') {
       return self::obj($file);
     }
-    self::check($format === 'stl');
+    self::check($format === 'stl', ModelInspectionException::FORMAT);
     $header = fread($file, 84);
     $count = strlen($header) === 84 ? unpack('V', $header, 80)[1] : 0;
     if ($size === 84 + $count * 50) {
@@ -89,7 +91,8 @@ final class Mesh {
    */
   private static function lines($file): \Generator {
     while (($line = fgets($file, 4098)) !== FALSE) {
-      self::check(strlen($line) <= 4096 && !preg_match('/[^\x20-\x7e\t\r\n]/', $line));
+      self::check(strlen($line) <= 4096, ModelInspectionException::LINE);
+      self::check(!preg_match('/[^\x20-\x7e\t\r\n]/', $line));
       $line = preg_replace('/[ \t]+/', ' ', trim($line));
       if ($line !== '') {
         yield $line;
@@ -108,15 +111,16 @@ final class Mesh {
       if (str_starts_with($line, '#')) {
         continue;
       }
+      self::check(!preg_match('/^(mtllib|usemtl)\b|[a-z]+:\/\//i', $line), ModelInspectionException::EXTERNAL);
       if (str_starts_with($line, 'v ')) {
         self::check(strlen($vertices) < 12000000);
         $vertices .= pack('g3', ...self::vector($line, 'v '));
         continue;
       }
-      self::check(preg_match('/^f ([1-9]\d{0,6}) ([1-9]\d{0,6}) ([1-9]\d{0,6})$/D', $line, $matches));
+      self::check(preg_match('/^f ([1-9]\d{0,6}) ([1-9]\d{0,6}) ([1-9]\d{0,6})$/D', $line, $matches), ModelInspectionException::FORMAT);
       $points = [];
       foreach (array_slice($matches, 1) as $index) {
-        self::check($index * 12 <= strlen($vertices));
+        self::check($index * 12 <= strlen($vertices), ModelInspectionException::INDEX);
         $points[] = array_values(unpack('g3', $vertices, ($index - 1) * 12));
       }
       self::triangle($points[0], $points[1], $points[2]);
@@ -152,15 +156,15 @@ final class Mesh {
     $area = ($b[1] * $c[2] - $b[2] * $c[1]) ** 2
       + ($b[2] * $c[0] - $b[0] * $c[2]) ** 2
       + ($b[0] * $c[1] - $b[1] * $c[0]) ** 2;
-    self::check(is_finite($area) && $area > 0);
+    self::check(is_finite($area) && $area > 0, ModelInspectionException::GEOMETRY);
   }
 
   /**
    * Stops parsing without reflecting input into errors.
    */
-  private static function check(bool $valid): void {
+  private static function check(bool $valid, string $reason = ModelInspectionException::INVALID): void {
     if (!$valid) {
-      throw new \UnexpectedValueException('Invalid or incomplete mesh.');
+      throw new ModelInspectionException($reason);
     }
   }
 
