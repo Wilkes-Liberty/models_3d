@@ -7,6 +7,7 @@ showing a generic empty-value message. The Media add form, custom managed
 file form and Media block form keep visible titles and descriptions. The
 viewer build strips source maps and ships local Draco and Basis decoder
 files so the preview does not request missing maps or remote decoder URLs.
+The optional ArcGIS submodule provides Help at `/admin/help/models_3d_arcgis`.
 
 Rebuild `js/vendor` from the lockfile and clear Drupal caches after
 updating.

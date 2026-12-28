@@ -9,7 +9,9 @@ Descriptions and downloads work without JavaScript or WebGL.
 With core Help enabled, open **Help → 3D Models** (`/admin/help/models_3d`)
 or **Help → Publishing an accessible 3D model**
 (`/admin/help/topic/models_3d.setup`). The walkthrough explains setup,
-access and verification. The instructions below also work without Help.
+access and verification. When 3D Models for ArcGIS is enabled, open
+**Help → 3D Models for ArcGIS** (`/admin/help/models_3d_arcgis`) for
+placement in an approved scene. The instructions below also work without Help.
 
 ## Install
 
