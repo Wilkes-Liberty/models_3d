@@ -2,6 +2,11 @@
  * @file
  * Minimal Drupal once() stand-in for the viewer harness.
  */
+
+/**
+ * @param {Window} global
+ *   Browser window for the test page.
+ */
 (function onceApi(global) {
   const seen = new WeakMap();
 

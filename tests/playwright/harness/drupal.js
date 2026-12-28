@@ -2,6 +2,11 @@
  * @file
  * Drupal.t and settings for the standalone viewer harness.
  */
+
+/**
+ * @param {Window} global
+ *   Browser window for the test page.
+ */
 (function drupalApi(global) {
   const french = {
     'The 3D preview is unavailable. You can still read the description or download the file.':
