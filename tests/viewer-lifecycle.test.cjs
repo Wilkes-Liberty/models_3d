@@ -112,6 +112,7 @@ function viewerFixture() {
       this.disconnect = () => observers.delete(callback);
     },
     AbortController,
+    matchMedia: () => ({ matches: false }),
     document: { createElement: () => new Element() },
     Drupal,
     once,
@@ -130,6 +131,8 @@ test('a root placement can be attached, canceled, retried and unloaded', async (
   const { behavior, root, requests } = viewerFixture();
   behavior.attach(root);
   assert.equal(root.children.length, 1);
+  assert.equal(root.children[0].className, 'models-3d__controls');
+  assert.equal(root.dataset.reducedMotion, 'false');
   const [status, button] = root.children[0].children;
   button.click();
   assert.equal(requests.length, 1);
@@ -194,6 +197,40 @@ test('controls announce zoom, pan limits and reset only in the active viewer', a
   behavior.detach(root, {}, 'unload');
   click('Zoom in');
   assert.equal(status.textContent, 'View reset. Zoom 100%.');
+});
+
+test('reduced motion uses smaller steps and a distinct ready message', async () => {
+  const { behavior, Element } = viewerFixture();
+  const script = fs.readFileSync(path.join(__dirname, '../js/viewer.js'), 'utf8');
+  const Drupal = {
+    behaviors: {},
+    t: (text) => text,
+    models3dBlob: async () => 'blob:local',
+    models3d: { readBytes: async () => new ArrayBuffer(8) },
+  };
+  vm.runInNewContext(script, {
+    customElements: { get: () => Element },
+    ResizeObserver: function ResizeObserver() {
+      this.observe = () => {};
+      this.disconnect = () => {};
+    },
+    AbortController,
+    matchMedia: (query) => ({ matches: String(query).includes('reduce') }),
+    document: { createElement: () => new Element() },
+    Drupal,
+    once: (key, elements) => Array.from(elements),
+    drupalSettings: {},
+  });
+  const root = new Element();
+  root.dataset = { renderer: 'google', loading: 'immediate' };
+  Drupal.behaviors.models3d.attach(root);
+  await nextTurn();
+  const { children } = root.children[0];
+  const [status, , model] = children;
+  model.dispatchEvent(new Event('load'));
+  await nextTurn();
+  assert.equal(root.dataset.reducedMotion, 'true');
+  assert.match(status.textContent, /Reduced motion is on/);
 });
 
 test('a stream without a length stops at the decoded byte limit', async () => {

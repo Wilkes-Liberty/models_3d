@@ -2,7 +2,8 @@
 
 namespace Drupal\Tests\models_3d\Unit;
 
-use Drupal\models_3d\Mesh;
+use Drupal\models_3d\ModelInspectionException;
+use Drupal\Tests\models_3d\Traits\ModelFixturesTrait;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -13,82 +14,112 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\Group('models_3d')]
 final class GltfTest extends TestCase {
 
+  use ModelFixturesTrait;
+
   /**
    * Returns a single triangle with an embedded position buffer.
    */
   private function model(): array {
-    return [
-      'asset' => ['version' => '2.0'],
-      'buffers' => [['byteLength' => 36]],
-      'bufferViews' => [['buffer' => 0, 'byteLength' => 36]],
-      'accessors' => [
-        [
-          'bufferView' => 0,
-          'componentType' => 5126,
-          'type' => 'VEC3',
-          'count' => 3,
-          'min' => [0, 0, 0],
-          'max' => [1, 1, 0],
-        ],
-      ],
-      'meshes' => [['primitives' => [['attributes' => ['POSITION' => 0]]]]],
-      'nodes' => [['mesh' => 0]],
-      'scenes' => [['nodes' => [0]]],
-      'scene' => 0,
-    ];
-  }
-
-  /**
-   * Exercises the same streaming entry point used by the upload widget.
-   */
-  private function inspect(string $bytes, string $format): int {
-    $stream = fopen('php://memory', 'w+b');
-    fwrite($stream, $bytes);
-    try {
-      return Mesh::inspect($stream, $format);
-    }
-    finally {
-      fclose($stream);
-    }
+    return json_decode(self::triangleGltf(), TRUE, 512, JSON_THROW_ON_ERROR);
   }
 
   /**
    * Validates both encodings and rejects a truncated binary chunk.
    */
   public function testContainers(): void {
-    $positions = pack('g9', 0, 0, 0, 1, 0, 0, 0, 1, 0);
-    $model = $this->model();
-    $json = json_encode($model);
-    $json .= str_repeat(' ', (4 - strlen($json) % 4) % 4);
-    $glb = 'glTF' . pack('V3', 2, 64 + strlen($json), strlen($json)) . 'JSON' . $json . pack('V', 36) . "BIN\0" . $positions;
-    $this->assertSame(1, $this->inspect($glb, 'glb'));
-    $model['buffers'][0]['uri'] = 'data:application/octet-stream;base64,' . base64_encode($positions);
-    $this->assertSame(1, $this->inspect(json_encode($model), 'gltf'));
-    $this->expectException(\UnexpectedValueException::class);
-    $this->inspect(substr($glb, 0, -1), 'glb');
+    $this->assertSame(1, $this->inspectBytes(self::triangleGlb(), 'glb'));
+    $this->assertSame(1, $this->inspectBytes(self::triangleGltf(), 'gltf'));
+    try {
+      $this->inspectBytes(substr(self::triangleGlb(), 0, -1), 'glb');
+      $this->fail('A truncated GLB was accepted.');
+    }
+    catch (ModelInspectionException $exception) {
+      $this->assertSame(ModelInspectionException::MALFORMED, $exception->reason);
+      $this->assertSame('Invalid or incomplete glTF model.', $exception->getMessage());
+    }
   }
 
   /**
-   * Disallows sidecar requests and out-of-bounds or compressed geometry.
+   * Distinguishes malformed input, unsupported variants and external URIs.
    */
   public function testInvalid(): void {
     $model = $this->model();
-    $model['buffers'][0]['uri'] = 'data:application/octet-stream;base64,' . base64_encode(str_repeat('x', 36));
-    foreach ([
-      ['buffers' => [['uri' => 'other.bin']]],
-      ['images' => [['uri' => 'https://example.org/image.png']]],
-      ['accessors' => [['count' => 3000]]],
-      ['bufferViews' => [['byteOffset' => 24]]],
-      ['extensionsRequired' => ['unknown']],
-      ['nodes' => [['children' => [0]]]],
-    ] as $change) {
+    $cases = [
+      [
+        ['buffers' => [['uri' => 'other.bin']]],
+        ModelInspectionException::EXTERNAL,
+        'External model resources are not allowed.',
+      ],
+      [
+        ['images' => [['uri' => 'https://example.org/image.png']]],
+        ModelInspectionException::EXTERNAL,
+        'External model resources are not allowed.',
+      ],
+      [
+        ['accessors' => [['count' => 3000]]],
+        ModelInspectionException::MALFORMED,
+        'Invalid or incomplete glTF model.',
+      ],
+      [
+        ['bufferViews' => [['byteOffset' => 24]]],
+        ModelInspectionException::MALFORMED,
+        'Invalid or incomplete glTF model.',
+      ],
+      [
+        ['extensionsRequired' => ['unknown']],
+        ModelInspectionException::UNSUPPORTED,
+        'Unsupported glTF variant.',
+      ],
+      [
+        ['nodes' => [['children' => [0]]]],
+        ModelInspectionException::MALFORMED,
+        'Invalid or incomplete glTF model.',
+      ],
+      [
+        [
+          'meshes' => [
+            ['primitives' => [['attributes' => ['POSITION' => 0], 'mode' => 1]]],
+          ],
+        ],
+        ModelInspectionException::UNSUPPORTED,
+        'Unsupported glTF variant.',
+      ],
+    ];
+    foreach ($cases as [$change, $reason, $message]) {
       try {
-        $this->inspect(json_encode(array_replace_recursive($model, $change)), 'gltf');
+        $this->inspectBytes(json_encode(array_replace_recursive($model, $change)), 'gltf');
         $this->fail('Invalid glTF accepted.');
       }
-      catch (\UnexpectedValueException $error) {
-        $this->assertNotEmpty($error->getMessage());
+      catch (ModelInspectionException $error) {
+        $this->assertSame($reason, $error->reason, json_encode($change));
+        $this->assertSame($message, $error->getMessage());
       }
+    }
+  }
+
+  /**
+   * Inspection must not open HTTP, HTTPS or file URIs named in the document.
+   */
+  public function testExternalReferencesDoNotDownload(): void {
+    foreach (['http', 'https'] as $scheme) {
+      if (in_array($scheme, stream_get_wrappers(), TRUE)) {
+        stream_wrapper_unregister($scheme);
+      }
+      stream_wrapper_register($scheme, NetworkProbeStreamWrapper::class);
+    }
+    NetworkProbeStreamWrapper::$opened = [];
+    $model = $this->model();
+    $model['buffers'][0]['uri'] = 'https://example.invalid/mesh.bin';
+    try {
+      $this->inspectBytes(json_encode($model), 'gltf');
+      $this->fail('An external buffer URI was accepted.');
+    }
+    catch (ModelInspectionException $exception) {
+      $this->assertSame(ModelInspectionException::EXTERNAL, $exception->reason);
+    }
+    $this->assertSame([], NetworkProbeStreamWrapper::$opened);
+    foreach (['http', 'https'] as $scheme) {
+      stream_wrapper_restore($scheme);
     }
   }
 
@@ -97,7 +128,7 @@ final class GltfTest extends TestCase {
    */
   public function testRepeatedMesh(): void {
     $triangles = 1000;
-    $positions = str_repeat(pack('g9', 0, 0, 0, 1, 0, 0, 0, 1, 0), $triangles);
+    $positions = str_repeat(self::trianglePositions(), $triangles);
     $model = $this->model();
     $model['buffers'][0] = [
       'byteLength' => strlen($positions),
@@ -107,11 +138,11 @@ final class GltfTest extends TestCase {
     $model['accessors'][0]['count'] = 3 * $triangles;
     $model['nodes'] = array_fill(0, 1000, ['mesh' => 0]);
     $model['scenes'][0]['nodes'] = range(0, 999);
-    $this->assertSame(1000000, $this->inspect(json_encode($model), 'gltf'));
+    $this->assertSame(1000000, $this->inspectBytes(json_encode($model), 'gltf'));
     $model['nodes'][] = ['mesh' => 0];
     $model['scenes'][0]['nodes'][] = 1000;
-    $this->expectException(\UnexpectedValueException::class);
-    $this->inspect(json_encode($model), 'gltf');
+    $this->expectException(ModelInspectionException::class);
+    $this->inspectBytes(json_encode($model), 'gltf');
   }
 
 }

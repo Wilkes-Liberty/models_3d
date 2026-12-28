@@ -109,6 +109,19 @@ final class Viewer {
     if ($asset) {
       $build['#attached']['drupalSettings']['models3dEngines'][$renderer] = base_path() . $asset;
     }
+    if (!isset($build['unavailable'])) {
+      $build['engine'] = [
+        '#type' => 'html_tag',
+        '#tag' => 'p',
+        '#value' => match ($renderer) {
+          'babylon' => t('Preview uses Babylon.js.'),
+          'vtk' => t('Preview uses VTK.js.'),
+          'google' => t('Preview uses Google model-viewer.'),
+          default => t('Preview uses Three.js.'),
+        },
+        '#attributes' => ['class' => ['visually-hidden']],
+      ];
+    }
     return $build;
   }
 

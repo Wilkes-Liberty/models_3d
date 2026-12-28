@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Drupal\models_3d;
 
 /**
- * Identifies an missing relative resource after path validation.
+ * Identifies a missing relative resource after path validation.
  */
 final class MissingResourceException extends \UnexpectedValueException {
 

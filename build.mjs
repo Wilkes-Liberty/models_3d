@@ -2,6 +2,7 @@ import { mkdirSync, copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 
 const source = 'node_modules/three';
 const output = 'js/vendor';
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 mkdirSync(output, { recursive: true });
 copyFileSync(source + '/LICENSE', output + '/LICENSE.txt');
 copyFileSync(source + '/build/three.module.min.js', output + '/three.js');
@@ -51,4 +52,19 @@ copyFileSync(
 copyFileSync(
   'node_modules/@google/model-viewer/LICENSE',
   output + '/MODEL-VIEWER-LICENSE.txt',
+);
+
+writeFileSync(
+  output + '/NOTICE.txt',
+  [
+    'Local viewer assets built from package-lock.json.',
+    'Do not deploy node_modules. Keep these license files with the bundles.',
+    '',
+    `three ${pkg.dependencies.three} (MIT) — LICENSE.txt`,
+    `@babylonjs/core ${pkg.dependencies['@babylonjs/core']} (Apache-2.0) — BABYLON-LICENSE.md`,
+    `@kitware/vtk.js ${pkg.dependencies['@kitware/vtk.js']} (BSD-3-Clause) — VTK-LICENSE.txt`,
+    `@google/model-viewer ${pkg.dependencies['@google/model-viewer']} (Apache-2.0) — MODEL-VIEWER-LICENSE.txt`,
+    `esbuild ${pkg.devDependencies.esbuild} is a build tool and is not shipped in js/vendor.`,
+    '',
+  ].join('\n'),
 );

@@ -23,6 +23,9 @@ Keep credentials, user data and private site details out of reports.
    module=web/modules/contrib/models_3d
    vendor/bin/phpcs --standard=Drupal,DrupalPractice --extensions=php,module,inc,install,test,profile,theme,yml "$module"
    vendor/bin/phpunit -c web/core/phpunit.xml.dist "$module/tests/src"
+   vendor/bin/phpunit -c web/core/phpunit.xml.dist "$module/modules"
+   npm --prefix "$module" test
+   npm --prefix "$module" run verify-assets
    ```
 
 4. Open a pull request against `1.x`. Link the Drupal.org issue, explain

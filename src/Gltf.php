@@ -18,7 +18,7 @@ final class Gltf {
    *   Whether to expect a GLB container.
    */
   public static function inspect($stream, int $size, bool $binary): int {
-    self::check($size <= 33554432);
+    self::check($size <= 33554432, ModelInspectionException::TOO_LARGE);
     $length = $size;
     if ($binary) {
       self::check($size >= 20);
@@ -34,9 +34,10 @@ final class Gltf {
     $objects = [$document];
     while ($objects) {
       $object = array_pop($objects);
-      self::check(!isset($object['extensions']));
+      self::check(!isset($object['extensions']), ModelInspectionException::UNSUPPORTED);
       if (array_key_exists('uri', $object)) {
-        self::check(is_string($object['uri']) && str_starts_with($object['uri'], 'data:'));
+        self::check(is_string($object['uri']), ModelInspectionException::MALFORMED);
+        self::check(str_starts_with($object['uri'], 'data:'), ModelInspectionException::EXTERNAL);
       }
       foreach ($object as $value) {
         if (is_array($value)) {
@@ -51,7 +52,7 @@ final class Gltf {
       $bin = $chunk['length'];
       self::check($chunk['type'] === 0x004E4942 && $bin % 4 === 0 && $size === 28 + $length + $bin);
     }
-    self::check(empty($document['extensionsUsed']) && empty($document['extensionsRequired']));
+    self::check(empty($document['extensionsUsed']) && empty($document['extensionsRequired']), ModelInspectionException::UNSUPPORTED);
     foreach (['buffers', 'bufferViews', 'accessors', 'meshes', 'nodes', 'scenes'] as $key) {
       self::check(is_array($document[$key] ?? NULL) && array_is_list($document[$key]) && $document[$key] !== []);
     }
@@ -91,7 +92,8 @@ final class Gltf {
       $view = self::entry($document['bufferViews'], $accessor['bufferView'] ?? NULL);
       $type = $accessor['type'] ?? NULL;
       $component = $accessor['componentType'] ?? NULL;
-      self::check(is_string($type) && is_int($component) && isset($widths[$type], $components[$component]) && !isset($accessor['sparse']));
+      self::check(is_string($type) && is_int($component) && isset($widths[$type], $components[$component]));
+      self::check(!isset($accessor['sparse']), ModelInspectionException::UNSUPPORTED);
       $width = $widths[$type] * $components[$component];
       $step = $view['byteStride'] ?? $width;
       $count = $accessor['count'] ?? NULL;
@@ -106,7 +108,7 @@ final class Gltf {
       $triangles[$index] = 0;
       self::check(is_array($mesh['primitives'] ?? NULL) && array_is_list($mesh['primitives']) && $mesh['primitives']);
       foreach ($mesh['primitives'] as $primitive) {
-        self::check(($primitive['mode'] ?? 4) === 4);
+        self::check(($primitive['mode'] ?? 4) === 4, ModelInspectionException::UNSUPPORTED);
         $positions = self::entry($document['accessors'], $primitive['attributes']['POSITION'] ?? NULL);
         self::check($positions['type'] === 'VEC3' && $positions['componentType'] === 5126);
         $count = $positions['count'];
@@ -164,7 +166,7 @@ final class Gltf {
         5121 => ['C', 1],
         5123 => ['v', 2],
         5125 => ['V', 4],
-        default => throw new \UnexpectedValueException('Unknown index format.'),
+        default => throw new ModelInspectionException(ModelInspectionException::UNSUPPORTED),
       };
       self::check(!isset($index_view['byteStride']) && $offset % $width === 0);
     }
@@ -204,15 +206,15 @@ final class Gltf {
         return $bytes;
       }
     }
-    throw new \UnexpectedValueException('Expected embedded data.');
+    throw new ModelInspectionException(ModelInspectionException::EXTERNAL);
   }
 
   /**
    * Rejects malformed input without exposing file contents in errors.
    */
-  private static function check(bool $valid): void {
+  private static function check(bool $valid, string $reason = ModelInspectionException::MALFORMED): void {
     if (!$valid) {
-      throw new \UnexpectedValueException('Invalid or unsupported glTF model.');
+      throw new ModelInspectionException($reason);
     }
   }
 

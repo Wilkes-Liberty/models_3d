@@ -1,0 +1,7 @@
+models_3d_form_test.upload:
+  path: '/models-3d-form-test/upload'
+  defaults:
+    _form: '\Drupal\models_3d_form_test\Form\ModelUploadForm'
+    _title: 'Test model upload'
+  requirements:
+    _permission: 'create model media'
