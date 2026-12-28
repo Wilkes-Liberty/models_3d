@@ -5,6 +5,29 @@
  * Integrates model placements with the optional visualization catalog.
  */
 
+use Drupal\Core\Routing\RouteMatchInterface;
+use Drupal\Core\Url;
+
+/**
+ * Implements hook_help().
+ */
+function models_3d_help($route_name, RouteMatchInterface $route_match): ?string {
+  switch ($route_name) {
+    case 'help.page.models_3d':
+      $output = '<p>' . t('3D Models validates and displays interactive STL, OBJ, GLB and glTF models on file fields and in blocks. Descriptions and downloads remain available when the preview libraries are missing.') . '</p>';
+      if (\Drupal::service('router.route_provider')->getRoutesByNames(['help.help_topic'])) {
+        $output .= '<p>' . t('See <a href=":url">Publishing an accessible 3D model</a> for setup, access and verification.', [
+          ':url' => Url::fromRoute('help.help_topic', ['id' => 'models_3d.setup'])->toString(),
+        ]) . '</p>';
+      }
+      else {
+        $output .= '<p>' . t('When Help Topics are available, open Help and follow Publishing an accessible 3D model for setup, access and verification.') . '</p>';
+      }
+      return $output;
+  }
+  return NULL;
+}
+
 /**
  * Implements hook_visualizations_info().
  */

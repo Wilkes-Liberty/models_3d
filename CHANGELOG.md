@@ -21,6 +21,8 @@ file replacement, field restrictions or withdrawal. Renderers announce the
 active engine and keep a text alternative when a bundle is missing. Help
 and an optional [Tour](https://www.drupal.org/project/tour) explain how
 to correct an upload, add a description and provide a fallback. The
+module Help page at `/admin/help/models_3d` describes the module and
+links to the setup Help Topic. The
 read-only [Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector)
 tool withholds the file URL if the requester loses access.
 

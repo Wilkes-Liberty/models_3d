@@ -6,7 +6,8 @@ Descriptions and downloads work without JavaScript or WebGL.
 
 ## Site builder walkthrough
 
-With core Help enabled, open **Help → Publishing an accessible 3D model**
+With core Help enabled, open **Help → 3D Models** (`/admin/help/models_3d`)
+or **Help → Publishing an accessible 3D model**
 (`/admin/help/topic/models_3d.setup`). The walkthrough explains setup,
 access and verification. The instructions below also work without Help.
 
