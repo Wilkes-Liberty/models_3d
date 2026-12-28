@@ -1,6 +1,6 @@
 # 3D Models changes
 
-## Unreleased
+## 1.0.0-beta1
 
 Validation names empty files, oversize uploads, overlong lines, bad indices,
 collapsed triangles, malformed glTF, unsupported variants and external
@@ -12,11 +12,12 @@ rechecked for the formatter, Media block and private files after a file
 replacement, field restriction or withdrawal. Renderers announce which engine
 is in use and keep a text alternative when a bundle is missing. Keyboard
 controls wrap at 320 pixels and honor reduced motion. Help and an optional
-Tour cover upload correction, description and fallback. The read-only
+[Tour](https://www.drupal.org/project/tour) cover upload correction, description and fallback. The read-only
 [Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector)
 tool still returns no file URL after source access changes.
 
-Rebuild Drupal caches after updating. Rebuild `js/vendor` from the lockfile
+The setup tour targets the model Media type. Review any earlier tour
+configuration and rebuild Drupal caches after updating. Rebuild `js/vendor` from the lockfile
 before serving pages. No new permissions are granted.
 
 ## 1.0.0-alpha3
