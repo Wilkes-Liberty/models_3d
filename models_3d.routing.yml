@@ -1,0 +1,10 @@
+models_3d.metadata:
+  path: '/models-3d/media/{uuid}'
+  defaults:
+    _controller: '\Drupal\models_3d\Controller\ModelMetadata::get'
+    _format: 'json'
+  requirements:
+    _permission: 'view approved model metadata'
+    _user_is_logged_in: 'TRUE'
+    uuid: '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}'
+  methods: [GET]

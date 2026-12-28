@@ -140,9 +140,11 @@ final class Mesh {
   }
 
   /**
-   * Rejects collapsed and nonfinite triangles.
+   * Rejects collapsed and nonfinite triangles across all model formats.
+   *
+   * @internal
    */
-  private static function triangle(array $a, array $b, array $c): void {
+  public static function triangle(array $a, array $b, array $c): void {
     for ($i = 0; $i < 3; $i++) {
       $b[$i] -= $a[$i];
       $c[$i] -= $a[$i];

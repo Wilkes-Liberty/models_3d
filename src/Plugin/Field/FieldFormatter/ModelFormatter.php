@@ -2,9 +2,12 @@
 
 namespace Drupal\models_3d\Plugin\Field\FieldFormatter;
 
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Field\Attribute\FieldFormatter;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\file\FileInterface;
 use Drupal\file\Plugin\Field\FieldFormatter\FileFormatterBase;
 use Drupal\models_3d\Viewer;
 use Drupal\Core\Form\FormStateInterface;
@@ -55,6 +58,19 @@ final class ModelFormatter extends FileFormatterBase {
   public function settingsSummary(): array {
     $element = Viewer::rendererElement($this->getSetting('renderer'));
     return [$element['#options'][$element['#default_value']]];
+  }
+
+  /**
+   * Require download access before exposing the model URL or file name.
+   */
+  protected function checkAccess(EntityInterface $entity) {
+    if (!$entity instanceof FileInterface) {
+      return AccessResult::forbidden();
+    }
+    return parent::checkAccess($entity)
+      ->andIf($entity->access('download', NULL, TRUE))
+      ->andIf($entity->get('filename')->access('view', NULL, TRUE))
+      ->andIf($entity->get('uri')->access('view', NULL, TRUE));
   }
 
   /**

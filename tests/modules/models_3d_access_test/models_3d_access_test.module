@@ -1,0 +1,35 @@
+<?php
+
+/**
+ * @file
+ * Introduces account-dependent denials for model metadata tests.
+ */
+
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Field\FieldDefinitionInterface;
+use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\file\FileInterface;
+
+/**
+ * Implements hook_entity_field_access().
+ */
+function models_3d_access_test_entity_field_access($operation, FieldDefinitionInterface $definition, AccountInterface $account, ?FieldItemListInterface $items = NULL) {
+  $role = 'model_deny_' . $definition->getName();
+  if ($operation === 'view' && in_array($role, $account->getRoles(), TRUE)) {
+    return AccessResult::forbidden()->addCacheContexts(['user.roles:' . $role]);
+  }
+  return AccessResult::forbiddenIf(
+    $operation === 'view' && $definition->getType() === 'file'
+    && in_array('model_deny_field', $account->getRoles(), TRUE)
+  )->addCacheContexts(['user.roles:model_deny_field']);
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_access() for file entities.
+ */
+function models_3d_access_test_file_access(FileInterface $file, $operation, AccountInterface $account) {
+  return AccessResult::forbiddenIf(
+    $operation === 'download' && in_array('model_deny_download', $account->getRoles(), TRUE)
+  )->addCacheContexts(['user.roles:model_deny_download']);
+}

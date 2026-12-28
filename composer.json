@@ -9,6 +9,7 @@
         {"name": "Wilkes & Liberty, LLC", "homepage": "https://wilkesliberty.com"}
     ],
     "suggest": {
+        "drupal/field_guard": "Restrict source and file properties through Drupal field access on compatible sites.",
         "drupal/arcgis": "Use approved web scenes for georeferenced models."
     },
     "require": {

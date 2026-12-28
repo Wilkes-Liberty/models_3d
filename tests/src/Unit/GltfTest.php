@@ -92,4 +92,26 @@ final class GltfTest extends TestCase {
     }
   }
 
+  /**
+   * Counts geometry each time the active scene draws it.
+   */
+  public function testRepeatedMesh(): void {
+    $triangles = 1000;
+    $positions = str_repeat(pack('g9', 0, 0, 0, 1, 0, 0, 0, 1, 0), $triangles);
+    $model = $this->model();
+    $model['buffers'][0] = [
+      'byteLength' => strlen($positions),
+      'uri' => 'data:application/octet-stream;base64,' . base64_encode($positions),
+    ];
+    $model['bufferViews'][0]['byteLength'] = strlen($positions);
+    $model['accessors'][0]['count'] = 3 * $triangles;
+    $model['nodes'] = array_fill(0, 1000, ['mesh' => 0]);
+    $model['scenes'][0]['nodes'] = range(0, 999);
+    $this->assertSame(1000000, $this->inspect(json_encode($model), 'gltf'));
+    $model['nodes'][] = ['mesh' => 0];
+    $model['scenes'][0]['nodes'][] = 1000;
+    $this->expectException(\UnexpectedValueException::class);
+    $this->inspect(json_encode($model), 'gltf');
+  }
+
 }
