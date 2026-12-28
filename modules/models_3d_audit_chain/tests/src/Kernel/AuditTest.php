@@ -14,6 +14,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Verifies scoped inserts on an independent site without MCP tools.
+ *
+ * @group models_3d
  */
 #[Group('models_3d')]
 #[RunTestsInSeparateProcesses]

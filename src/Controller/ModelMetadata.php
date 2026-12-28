@@ -67,7 +67,7 @@ final class ModelMetadata implements ContainerInjectionInterface {
       }
       if ($permission->isAllowed() && $display->status() && ($component['type'] ?? NULL) === 'models_3d_viewer'
         && $field->getSetting('description_field')
-        && trim((string) $field->first()->get('description')->getValue()) !== '') {
+        && trim((string) ($field->getValue()[0]['description'] ?? '')) !== '') {
         $payload = [
           'uuid' => $media->uuid(),
           'language' => $media->language()->getId(),

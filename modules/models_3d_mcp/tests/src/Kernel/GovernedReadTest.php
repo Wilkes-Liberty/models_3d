@@ -18,6 +18,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Verifies catalog and invocation decisions for a non-admin account.
+ *
+ * @group models_3d
  */
 #[Group('models_3d')]
 #[RunTestsInSeparateProcesses]
