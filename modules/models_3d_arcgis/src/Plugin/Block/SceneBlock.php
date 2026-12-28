@@ -2,6 +2,7 @@
 
 namespace Drupal\models_3d_arcgis\Plugin\Block;
 
+use Drupal\arcgis\ApprovedItem;
 use Drupal\Core\Block\Attribute\Block;
 use Drupal\Core\Block\BlockManagerInterface;
 use Drupal\Core\Cache\Cache;
@@ -59,9 +60,18 @@ final class SceneBlock extends ModelBlock {
    */
   private function scenes(): array {
     $scenes = [];
-    foreach ($this->configFactory->get('arcgis.settings')->get('catalog') as $id => $item) {
-      if ($item['kind'] === 'scene') {
-        $scenes[$id] = $item['name'] . ' (' . substr($id, -6) . ')';
+    $policy = $this->configFactory->get('arcgis.settings');
+    foreach ($policy->get('catalog') ?? [] as $id => $item) {
+      // Older releases predate the shared approval lookup.
+      if (class_exists(ApprovedItem::class)) {
+        $item = ApprovedItem::lookup($policy, (string) $id);
+      }
+      elseif (!is_array($item) || array_diff_key($item, ['kind' => TRUE, 'name' => TRUE])) {
+        continue;
+      }
+      if (($item['kind'] ?? NULL) === 'scene' && preg_match('/^[a-f0-9]{32}$/D', (string) $id)
+        && is_string($item['name'] ?? NULL) && trim($item['name']) !== '') {
+        $scenes[$id] = $item['name'] . ' (' . $id . ')';
       }
     }
     natcasesort($scenes);
@@ -160,7 +170,7 @@ final class SceneBlock extends ModelBlock {
     // Retain field access metadata and the download without a second viewer.
     $item = &$build['model'][0];
     $format = $item['#attributes']['data-format'];
-    unset($item['#attached'], $item['#attributes']);
+    unset($item['#attached'], $item['#attributes'], $item['engine'], $item['instructions']);
     $id = $this->configuration['portal_id'] ?? '';
     if (!isset($this->scenes()[$id])) {
       return $build;

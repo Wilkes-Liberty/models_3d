@@ -29,7 +29,17 @@ final class ModelMeshConstraint extends SymfonyConstraint {
   /**
    * Correction when the file exceeds the inspector limit.
    */
-  public string $tooLargeMessage = 'The model is larger than 128 MiB. Export a smaller file. Keep GLB files at or below 32 MiB and standalone glTF at or below 16 MiB.';
+  public string $tooLargeMessage = 'The model is larger than 128 MiB. Export a smaller file.';
+
+  /**
+   * Correction for an oversized binary container or its JSON chunk.
+   */
+  public string $glbSizeMessage = 'The GLB file exceeds a size limit. Export a file of at most 32 MiB with a JSON section of at most 16 MiB.';
+
+  /**
+   * Correction for an oversized standalone glTF document.
+   */
+  public string $gltfSizeMessage = 'The glTF file is larger than 16 MiB. Export a smaller file.';
 
   /**
    * Correction when a text record exceeds the line limit.

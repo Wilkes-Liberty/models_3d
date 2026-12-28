@@ -70,6 +70,7 @@ final class DisplayAccessTest extends KernelTestBase {
 
     $type = $this->createMediaType('file', ['id' => 'model']);
     $source = $type->getSource()->getConfiguration()['source_field'];
+    /** @var \Drupal\field\Entity\FieldConfig $field */
     $field = FieldConfig::loadByName('media', 'model', $source);
     $field->setSetting('description_field', TRUE)->save();
     $this->container->get('entity_display.repository')

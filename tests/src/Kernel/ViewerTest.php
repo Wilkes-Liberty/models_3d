@@ -94,7 +94,12 @@ final class ViewerTest extends KernelTestBase {
         if (in_array($format, ['glb', 'gltf'], TRUE)) {
           $this->assertSame('google', $build['#attributes']['data-renderer']);
           $this->assertContains('models_3d/gltf', $build['#attached']['library']);
-          $this->assertSame('Preview uses Google model-viewer.', (string) $build['engine']['#value']);
+          if (models_3d_asset('model-viewer.js')) {
+            $this->assertSame('Preview uses Google model-viewer.', (string) $build['engine']['#value']);
+          }
+          else {
+            $this->assertArrayNotHasKey('engine', $build);
+          }
           continue;
         }
         $expected = $choice !== 'three' && models_3d_asset($choice . '.js') ? $choice : 'three';

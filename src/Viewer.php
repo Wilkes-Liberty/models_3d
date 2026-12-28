@@ -109,7 +109,7 @@ final class Viewer {
     if ($asset) {
       $build['#attached']['drupalSettings']['models3dEngines'][$renderer] = base_path() . $asset;
     }
-    if (!isset($build['unavailable'])) {
+    if (!isset($build['unavailable']) && ($renderer !== 'google' || $asset)) {
       $build['engine'] = [
         '#type' => 'html_tag',
         '#tag' => 'p',

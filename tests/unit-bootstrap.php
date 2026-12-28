@@ -2,7 +2,7 @@
 
 /**
  * @file
- * Autoloads module classes for isolated unit tests.
+ * Loads module classes for isolated unit tests.
  */
 
 declare(strict_types=1);

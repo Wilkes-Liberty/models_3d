@@ -28,7 +28,8 @@ final class Gltf {
         && $header['size'] === $size && $header['type'] === 'JSON'
         && $length % 4 === 0 && $length + 20 <= $size);
     }
-    self::check($length > 0 && $length <= 16777216);
+    self::check($length > 0);
+    self::check($length <= 16777216, ModelInspectionException::TOO_LARGE);
     $document = json_decode(stream_get_contents($stream, $length), TRUE, 48);
     self::check(is_array($document) && ($document['asset']['version'] ?? NULL) === '2.0');
     $objects = [$document];

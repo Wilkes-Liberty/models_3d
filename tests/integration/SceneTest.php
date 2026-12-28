@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\models_3d\Functional;
 
+use Drupal\Core\Form\FormState;
 use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
 use Drupal\Tests\BrowserTestBase;
@@ -28,6 +29,26 @@ final class SceneTest extends BrowserTestBase {
    * {@inheritdoc}
    */
   protected $defaultTheme = 'stark';
+
+  /**
+   * Shows the full ID for each approved scene with a matching title.
+   */
+  public function testSceneChoices(): void {
+    $first = '1' . str_repeat('a', 31);
+    $second = '2' . str_repeat('a', 31);
+    $scene = ['kind' => 'scene', 'name' => 'Valley'];
+    $this->config('arcgis.settings')->set('catalog', [
+      $first => $scene,
+      $second => $scene,
+      str_repeat('b', 32) => ['kind' => 'map', 'name' => 'Valley'],
+    ])->save();
+    $block = $this->container->get('plugin.manager.block')->createInstance('models_3d_scene');
+    $form = $block->blockForm([], new FormState());
+    $this->assertSame([
+      $first => 'Valley (' . $first . ')',
+      $second => 'Valley (' . $second . ')',
+    ], $form['portal_id']['#options']);
+  }
 
   /**
    * Ensures a scene respects approval, file access and interactive consent.
@@ -87,6 +108,7 @@ final class SceneTest extends BrowserTestBase {
     $assert = $this->assertSession();
     $assert->elementExists('css', '[data-model-placement] [data-arcgis-kind="scene"][data-arcgis-auto="0"]');
     $assert->elementNotExists('css', '.models-3d');
+    $assert->pageTextNotContains('Preview uses Google model-viewer.');
     $assert->pageTextContains('Latitude 45.5, longitude 8.1');
     $assert->linkExists('Download shape.gltf (GLTF)');
     $settings->set('interactive', FALSE)->save();

@@ -46,19 +46,23 @@ trait ModelFixturesTrait {
     $positions = static::trianglePositions();
     return json_encode([
       'asset' => ['version' => '2.0'],
-      'buffers' => [[
-        'byteLength' => strlen($positions),
-        'uri' => 'data:application/octet-stream;base64,' . base64_encode($positions),
-      ]],
+      'buffers' => [
+        [
+          'byteLength' => strlen($positions),
+          'uri' => 'data:application/octet-stream;base64,' . base64_encode($positions),
+        ],
+      ],
       'bufferViews' => [['buffer' => 0, 'byteLength' => strlen($positions)]],
-      'accessors' => [[
-        'bufferView' => 0,
-        'componentType' => 5126,
-        'type' => 'VEC3',
-        'count' => 3,
-        'min' => [0, 0, 0],
-        'max' => [1, 1, 0],
-      ]],
+      'accessors' => [
+        [
+          'bufferView' => 0,
+          'componentType' => 5126,
+          'type' => 'VEC3',
+          'count' => 3,
+          'min' => [0, 0, 0],
+          'max' => [1, 1, 0],
+        ],
+      ],
       'meshes' => [['primitives' => [['attributes' => ['POSITION' => 0]]]]],
       'nodes' => [['mesh' => 0]],
       'scenes' => [['nodes' => [0]]],
@@ -75,14 +79,16 @@ trait ModelFixturesTrait {
       'asset' => ['version' => '2.0'],
       'buffers' => [['byteLength' => strlen($positions)]],
       'bufferViews' => [['buffer' => 0, 'byteLength' => strlen($positions)]],
-      'accessors' => [[
-        'bufferView' => 0,
-        'componentType' => 5126,
-        'type' => 'VEC3',
-        'count' => 3,
-        'min' => [0, 0, 0],
-        'max' => [1, 1, 0],
-      ]],
+      'accessors' => [
+        [
+          'bufferView' => 0,
+          'componentType' => 5126,
+          'type' => 'VEC3',
+          'count' => 3,
+          'min' => [0, 0, 0],
+          'max' => [1, 1, 0],
+        ],
+      ],
       'meshes' => [['primitives' => [['attributes' => ['POSITION' => 0]]]]],
       'nodes' => [['mesh' => 0]],
       'scenes' => [['nodes' => [0]]],
