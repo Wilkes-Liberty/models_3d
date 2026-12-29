@@ -19,11 +19,9 @@ function models_3d_arcgis_help($route_name, RouteMatchInterface $route_match): ?
         '@block' => t('3D model in an ArcGIS scene'),
       ]) . '</p>';
       $output .= '<p>' . t('Ask an administrator to approve a public web scene under Configuration → Media → ArcGIS before placing the block. The placement uses the installed ArcGIS catalog and scene element. It does not write to the portal.') . '</p>';
-      if (\Drupal::service('router.route_provider')->getRoutesByNames(['help.page.models_3d'])) {
-        $output .= '<p>' . t('See <a href=":url">3D Models</a> for upload, access and standalone preview.', [
-          ':url' => Url::fromRoute('help.page.models_3d')->toString(),
-        ]) . '</p>';
-      }
+      $output .= '<p>' . t('See <a href=":url">3D Models</a> for upload, access and standalone preview.', [
+        ':url' => Url::fromRoute('help.page', ['name' => 'models_3d'])->toString(),
+      ]) . '</p>';
       return $output;
   }
   return NULL;
