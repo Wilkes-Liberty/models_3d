@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\models_3d\Functional;
 
+use Drupal\Component\Utility\Html;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\Tests\BrowserTestBase;
 use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
@@ -88,7 +89,7 @@ final class ModelFormErrorTest extends BrowserTestBase {
     $this->assertSession()->pageTextContains($this->label);
     $this->assertSession()->pageTextContains($this->label . ' field is required.');
     $this->assertSession()->pageTextNotContains('This value should not be null');
-    $this->assertSession()->elementExists('css', '.messages--error a[href*="' . $this->source . '"]');
+    $this->assertSession()->elementExists('css', '.messages--error a[href*="' . Html::getClass($this->source) . '"]');
   }
 
   /**
@@ -106,7 +107,7 @@ final class ModelFormErrorTest extends BrowserTestBase {
     $this->assertSession()->pageTextContains('A face refers to a missing vertex');
     $this->assertSession()->pageTextNotContains('This value should not be null');
     $this->assertSession()->pageTextNotContains('Broken mesh has been created');
-    $this->assertSession()->elementExists('css', '.messages--error a[href*="' . $this->source . '"]');
+    $this->assertSession()->elementExists('css', '.messages--error a[href*="' . Html::getClass($this->source) . '"]');
     $this->assertSame("f 1 2 3\n", file_get_contents($invalid));
   }
 

@@ -69,7 +69,7 @@ final class ModelTest extends BrowserTestBase {
       $this->drupalGet('media/add/model');
       $this->getSession()->getPage()->attachFileToField('files[' . $name . '_0]', $path);
       $this->getSession()->getPage()->pressButton('Upload');
-      $this->assertSession()->pageTextNotContains('Upload a complete STL');
+      $this->assertSession()->pageTextNotContains('Check for missing, invalid or collapsed triangles');
       $this->assertSession()->pageTextNotContains('A face refers to a missing vertex');
       $this->assertSession()->buttonExists('Remove');
       $this->assertSame($bytes, file_get_contents($path));
