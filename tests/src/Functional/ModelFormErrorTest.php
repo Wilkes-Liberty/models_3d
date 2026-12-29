@@ -34,7 +34,7 @@ final class ModelFormErrorTest extends BrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  protected $defaultTheme = 'claro';
+  protected $defaultTheme = 'starterkit_theme';
 
   /**
    * Source field machine name on the model Media type.
