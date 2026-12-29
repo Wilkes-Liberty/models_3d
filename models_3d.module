@@ -16,12 +16,15 @@ function models_3d_help($route_name, RouteMatchInterface $route_match): ?string 
     case 'help.page.models_3d':
       $output = '<p>' . t('3D Models validates and displays interactive STL, OBJ, GLB and glTF models on file fields and in blocks. Descriptions and downloads remain available when the preview libraries are missing.') . '</p>';
       if (\Drupal::service('router.route_provider')->getRoutesByNames(['help.help_topic'])) {
-        $output .= '<p>' . t('See <a href=":url">Publishing an accessible 3D model</a> for setup, access and verification.', [
+        $output .= '<p>' . t('See <a href=":url">Publishing an accessible @model</a> for setup, access and verification.', [
           ':url' => Url::fromRoute('help.help_topic', ['id' => 'models_3d.setup'])->toString(),
+          '@model' => t('3D model'),
         ]) . '</p>';
       }
       else {
-        $output .= '<p>' . t('When Help Topics are available, open Help and follow Publishing an accessible 3D model for setup, access and verification.') . '</p>';
+        $output .= '<p>' . t('When Help Topics are available, open Help and follow Publishing an accessible @model for setup, access and verification.', [
+          '@model' => t('3D model'),
+        ]) . '</p>';
       }
       return $output;
   }
