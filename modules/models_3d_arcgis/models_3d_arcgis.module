@@ -15,7 +15,9 @@ function models_3d_arcgis_help($route_name, RouteMatchInterface $route_match): ?
   switch ($route_name) {
     case 'help.page.models_3d_arcgis':
       $output = '<p>' . t('3D Models for ArcGIS places a published GLB or glTF model in an administrator-approved ArcGIS web scene.') . '</p>';
-      $output .= '<p>' . t('Authors add the Maps → 3D model in an ArcGIS scene block in Layout Builder. Choose published Media with a single self-contained GLB or glTF file, describe why the location matters, pick an approved scene and enter WGS84 coordinates, height, offset and heading.') . '</p>';
+      $output .= '<p>' . t('Authors add the Maps → @block block in Layout Builder. Choose published Media with a single self-contained GLB or glTF file, describe why the location matters, pick an approved scene and enter WGS84 coordinates, height, offset and heading.', [
+        '@block' => t('3D model in an ArcGIS scene'),
+      ]) . '</p>';
       $output .= '<p>' . t('Ask an administrator to approve a public web scene under Configuration → Media → ArcGIS before placing the block. The placement uses the installed ArcGIS catalog and scene element. It does not write to the portal.') . '</p>';
       if (\Drupal::service('router.route_provider')->getRoutesByNames(['help.page.models_3d'])) {
         $output .= '<p>' . t('See <a href=":url">3D Models</a> for upload, access and standalone preview.', [
