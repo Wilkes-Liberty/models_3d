@@ -1,6 +1,10 @@
 # 3D Models changes
 
-## Unreleased
+## 1.0.0-beta3
+
+Released 2026-12-29.
+
+The module has a Help page at `/admin/help/models_3d`.
 
 Refused uploads on the 3D model widget name the source field instead of
 showing a generic empty-value message. The Media add form, custom managed
@@ -9,8 +13,8 @@ viewer build strips source maps and ships local Draco and Basis decoder
 files so the preview does not request missing maps or remote decoder URLs.
 The optional ArcGIS submodule provides Help at `/admin/help/models_3d_arcgis`.
 
-Rebuild `js/vendor` from the lockfile and clear Drupal caches after
-updating.
+Clear Drupal caches after updating. If you build the viewer from source,
+rebuild `js/vendor` from the lockfile. There are no database updates.
 
 ## 1.0.0-beta2
 
