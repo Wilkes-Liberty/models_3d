@@ -123,6 +123,7 @@ final class SceneBlock extends ModelBlock {
     $form = parent::blockForm($form, $form_state);
     unset($form['renderer']);
     $form['model']['#description'] = $this->t('Select published Media with a single self-contained GLB or glTF 2.0 file.');
+    $form['alternative']['#required'] = TRUE;
     $form['alternative']['#description'] = $this->t('Describe the model, its surroundings and why its location matters.');
     $form['portal_id'] = [
       '#type' => 'select',

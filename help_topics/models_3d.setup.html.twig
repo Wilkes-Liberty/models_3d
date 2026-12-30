@@ -10,14 +10,20 @@ top_level: true
 </details>
 <details>
   <summary>{% trans %}2. Set up storage{% endtrans %}</summary>
+  <p>{% trans %}For public files, enable 3D Models Library to add a reusable 3D model Media type. Anyone with a public file link can download it, even if the Media item is unpublished. For restricted files, use a separate Media type with private storage and verify download access.{% endtrans %}</p>
   <p>{% trans %}Create a File field and allow only the model formats you intend to accept. Choose the 3D model upload widget and the 3D model formatter. For Layout Builder, prepare published Media with one supported source file. Use private storage for restricted files.{% endtrans %}</p>
 </details>
 <details>
   <summary>{% trans %}3. Describe the model{% endtrans %}</summary>
+  <p>{% trans %}Go to Content, then Media. Search by name before adding a model. If the item already exists, you can use it on several pages. To create a new item, choose Add media, then 3D model.{% endtrans %}</p>
   <p>{% trans %}Upload a supported STL, OBJ, GLB or self-contained glTF file. If validation names a missing vertex, collapsed triangle or external resource, export a corrected file. The refused upload does not replace an existing file. Explain the shape, scale, units, resolution and a source readers can verify. Add a still image next to the model if a poster is required.{% endtrans %}</p>
 </details>
 <details>
-  <summary>{% trans %}4. Test the controls{% endtrans %}</summary>
+  <summary>{% trans %}4. Place a published model{% endtrans %}</summary>
+  <p>{% trans %}In Layout Builder, choose Add block, then Media, then 3D model from Media. Search by name. Leave Text alternative blank to use the model description or write one for this page. Save the layout and view the page. Replacing the file on the Media item updates every page that uses it.{% endtrans %}</p>
+</details>
+<details>
+  <summary>{% trans %}5. Test the controls{% endtrans %}</summary>
   <p>{% trans %}Open the saved page. Use Tab to reach the controls and Enter or Space to activate them. Check rotation, tilt, zoom, pan and reset. Listen for the zoom percentage and pan limits. With two models, only the active viewer should announce changes. Check the description and original download. Test the text alternative without JavaScript, without WebGL and at a 320 pixel width.{% endtrans %}</p>
 </details>
 <p>{{ help_route_link(destination, 'system.status') }}</p>
