@@ -1,0 +1,25 @@
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.field.media.model_scene.field_scene_package
+    - media.type.model_scene
+  module:
+    - models_3d_scene
+id: media.model_scene.default
+targetEntityType: media
+bundle: model_scene
+mode: default
+content:
+  field_scene_package:
+    type: models_3d_scene
+    label: hidden
+    settings: {  }
+    third_party_settings: {  }
+    weight: 0
+    region: content
+hidden:
+  created: true
+  thumbnail: true
+  uid: true
+  name: true

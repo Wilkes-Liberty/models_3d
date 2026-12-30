@@ -1,0 +1,104 @@
+<?php
+
+/**
+ * @file
+ * Connects the scene editor to the standard Media workflow.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\file\FileInterface;
+use Drupal\media\MediaInterface;
+use Drupal\models_3d_scene\Editor;
+use Drupal\models_3d_scene\Packages;
+
+/**
+ * Implements hook_form_BASE_FORM_ID_alter().
+ */
+function models_3d_scene_form_media_form_alter(array &$form, FormStateInterface $state): void {
+  /** @var \Drupal\Core\Entity\EntityFormInterface $form_object */
+  $form_object = $state->getFormObject();
+  /** @var \Drupal\media\MediaInterface $media */
+  $media = $form_object->getEntity();
+  if ($media->bundle() === 'model_scene') {
+    Editor::alter($form, $state, $media);
+  }
+}
+
+/**
+ * Implements hook_media_presave().
+ *
+ * API clients cannot substitute an unreviewed file or reuse another approval.
+ */
+function models_3d_scene_media_presave(MediaInterface $media): void {
+  if ($media->bundle() !== 'model_scene') {
+    return;
+  }
+  $original = Packages::original($media);
+  if ((!$original || $original->get(Packages::FIELD)->target_id != $media->get(Packages::FIELD)->target_id)
+    && !\Drupal::currentUser()->hasPermission('assemble 3d scenes')) {
+    throw new \RuntimeException('You do not have permission to replace the scene package.');
+  }
+  $record = Packages::record($media);
+  $file = $media->get(Packages::FIELD)->entity;
+  if (!$file instanceof FileInterface || !$record || !trim((string) $media->get(Packages::FIELD)->description)
+    || !hash_equals($record['digest'], hash_file('sha256', Packages::local($file)))) {
+    throw new \RuntimeException('Review the scene package and add a description before saving.');
+  }
+}
+
+/**
+ * Implements hook_file_download().
+ *
+ * The scene routes enforce publication, version selection and export access.
+ */
+function models_3d_scene_file_download($uri) {
+  if (str_starts_with($uri, Packages::DIRECTORY . '/')) {
+    return -1;
+  }
+}
+
+/**
+ * Implements hook_file_delete().
+ */
+function models_3d_scene_file_delete(FileInterface $file): void {
+  if (str_starts_with($file->getFileUri(), Packages::DIRECTORY . '/')) {
+    \Drupal::keyValue('models_3d_scene')->delete($file->uuid());
+  }
+}
+
+/**
+ * Implements hook_visualizations_info().
+ */
+function models_3d_scene_visualizations_info(): array {
+  return ['models_3d_scene' => []];
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_access() for Media.
+ */
+function models_3d_scene_media_access(MediaInterface $media, $operation, AccountInterface $account) {
+  if ($operation === 'view' && $media->bundle() === 'model_scene') {
+    return AccessResult::forbiddenIf(!$account->hasPermission('view published 3d scenes'))->cachePerPermissions()->addCacheableDependency($media);
+  }
+  return AccessResult::neutral();
+}
+
+/**
+ * Implements hook_runtime_requirements().
+ */
+function models_3d_scene_runtime_requirements(): array {
+  $enum = 'Drupal\Core\Extension\Requirement\RequirementSeverity';
+  $result = [];
+  if (!class_exists(ZipArchive::class)) {
+    $result['models_3d_scene_zip'] = [
+      'title' => t('3D scene import'),
+      'description' => t('Enable the PHP ZIP extension to import and export scenes.'),
+      'severity' => enum_exists($enum) ? $enum::Error : 2,
+    ];
+  }
+  return $result;
+}

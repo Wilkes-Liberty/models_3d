@@ -54,6 +54,10 @@ final class ModelSelection extends MediaSelection {
    * Limits suggestions to formats allowed for this placement.
    */
   private function formats(): array {
+    if (($this->configuration['target_bundles'] ?? []) === ['model_scene']
+      && ($this->configuration['formats'] ?? []) === ['zip']) {
+      return ['zip'];
+    }
     return array_intersect(ModelMedia::FORMATS, $this->configuration['formats'] ?? ModelMedia::FORMATS);
   }
 
@@ -68,6 +72,10 @@ final class ModelSelection extends MediaSelection {
         continue;
       }
       $model = ModelMedia::inspect($media, $this->currentUser, $this->formats());
+      if (!empty($this->configuration['public_models']) && (!isset($model['file'])
+        || !str_starts_with($model['file']->getFileUri(), 'public://'))) {
+        continue;
+      }
       if (isset($model['format'])) {
         $models[$id] = [$media, $model['format']];
       }

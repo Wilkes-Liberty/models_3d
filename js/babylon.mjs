@@ -78,7 +78,7 @@ export async function createView(canvas, data, format, signal) {
   return (width, height, view) => {
     engine.setSize(width, height);
     pivot.rotation.set(view.x, view.y, 0);
-    camera.position.set(view.pan, 0, 3 / view.zoom);
+    camera.position.set(view.pan, view.vertical, 3 / view.zoom);
     scene.render();
   };
 }

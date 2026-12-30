@@ -1,0 +1,11 @@
+assemble 3d scenes:
+  title: 'Import and assemble 3D scenes'
+  description: 'Scan private ZIP files and copy eligible public models into reusable scenes.'
+  restrict access: true
+export 3d scenes:
+  title: 'Export 3D scene packages'
+  description: 'Download all parts and settings of a published scene, including hidden parts.'
+  restrict access: true
+view published 3d scenes:
+  title: 'View published 3D scenes'
+  description: 'View and retrieve the geometry of all parts, including hidden parts, on accessible published scenes.'

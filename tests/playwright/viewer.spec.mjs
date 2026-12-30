@@ -206,3 +206,26 @@ test.describe('keyboard, width and reduced motion', () => {
     expect(Date.now() - started).toBeLessThan(45000);
   });
 });
+
+for (const [renderer, format] of [
+  ['three', 'obj'],
+  ['babylon', 'obj'],
+  ['vtk', 'stl'],
+  ['google', 'glb'],
+]) {
+  test(`${renderer} rotates by dragging and resets with the keyboard`, async ({ page }) => {
+    await page.goto(viewerPath({ renderer, format, loading: 'immediate' }));
+    await waitReady(page);
+    const surface = page.locator('#primary canvas, #primary model-viewer').first();
+    await surface.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await surface.boundingBox();
+    const original = await surface.screenshot();
+    await page.mouse.move(x + width * 0.45, y + height * 0.5);
+    await page.mouse.down();
+    await page.mouse.move(x + width * 0.67, y + height * 0.38, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => (await surface.screenshot()).equals(original)).toBe(false);
+    await surface.press('Home');
+    await expect(page.locator('#primary .models-3d__controls > p[role="status"]')).toHaveText(/View reset/);
+  });
+}

@@ -1,0 +1,9 @@
+name: 3D Model Scenes
+description: Import, assemble and reuse scanned OBJ and STL scenes with private Media files.
+type: module
+package: Media
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - models_3d:models_3d
+  - drupal:media_library
+  - upload_guard:upload_guard

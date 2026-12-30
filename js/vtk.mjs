@@ -49,8 +49,9 @@ export function createView(canvas, data, format, signal) {
     gl.setSize(width, height);
     actor.setOrientation((view.x * 180) / Math.PI, (view.y * 180) / Math.PI, 0);
     const x = center[0] + (view.pan * distance) / 3;
-    camera.setFocalPoint(x, center[1], center[2]);
-    camera.setPosition(x, center[1], center[2] + distance / view.zoom);
+    const y = center[1] + (view.vertical * distance) / 3;
+    camera.setFocalPoint(x, y, center[2]);
+    camera.setPosition(x, y, center[2] + distance / view.zoom);
     scene.resetCameraClippingRange();
     renderWindow.render();
   };

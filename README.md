@@ -4,6 +4,20 @@ Display local STL, OBJ, GLB and glTF files in Drupal File fields or place
 published Media in Layout Builder. The default surface viewer uses Three.js.
 Descriptions and downloads work without JavaScript or WebGL.
 
+## Choose what to create
+
+- Use **3D model** for a single public file. Enable the optional 3D Models Library
+  to get the Media type. Drag to rotate a surface, Shift-drag to pan and
+  pinch to zoom. Keyboard users can rotate with the arrow keys, pan with
+  Shift and the arrow keys, zoom with + and −, and reset with Home.
+- Use **3D scene** to assemble OBJ or STL parts, add views and annotations,
+  and reuse the result. The optional [scene editor](modules/models_3d_scene/README.md)
+  stores each version as a private ZIP and requires a configured
+  [Upload Guard](https://www.drupal.org/project/upload_guard) scanner.
+- Use [Visualizations](https://www.drupal.org/project/visualizations) when
+  you also need a catalog of approved providers. Both Media types work
+  independently of that catalog.
+
 ## Site builder walkthrough
 
 With core Help enabled, open **Help → 3D Models** (`/admin/help/models_3d`)

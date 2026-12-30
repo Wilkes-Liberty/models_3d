@@ -35,7 +35,7 @@ export default defineConfig({
   projects: [
     {
       name: 'viewer',
-      testMatch: 'viewer.spec.mjs',
+      testMatch: ['viewer.spec.mjs', 'scene.spec.mjs'],
       use: { baseURL: 'http://127.0.0.1:4173' },
     },
     {

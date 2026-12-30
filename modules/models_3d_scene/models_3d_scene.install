@@ -1,0 +1,22 @@
+<?php
+
+/**
+ * @file
+ * Checks server capabilities for scene import.
+ */
+
+/**
+ * Implements hook_requirements().
+ */
+#[\Drupal\Core\Hook\Attribute\LegacyRequirementsHook]
+function models_3d_scene_requirements($phase): array {
+  $result = [];
+  if (!class_exists(ZipArchive::class)) {
+    $result['models_3d_scene_zip'] = [
+      'title' => t('3D scene import'),
+      'description' => t('Enable the PHP ZIP extension to import and export scenes.'),
+      'severity' => REQUIREMENT_ERROR,
+    ];
+  }
+  return $result;
+}
