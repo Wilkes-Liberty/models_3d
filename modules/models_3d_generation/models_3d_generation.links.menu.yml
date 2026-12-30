@@ -1,0 +1,5 @@
+models_3d_generation.settings:
+  title: '3D model generation'
+  route_name: models_3d_generation.settings
+  description: 'Review service availability and allow visitors with permission to generate surfaces.'
+  parent: system.admin_config_media

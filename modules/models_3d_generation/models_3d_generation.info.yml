@@ -1,0 +1,8 @@
+name: 3D Model Generation
+description: 'Let visitors request generated STL surfaces from a service approved by the site operator.'
+type: module
+package: Media
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - models_3d:models_3d
+configure: models_3d_generation.settings

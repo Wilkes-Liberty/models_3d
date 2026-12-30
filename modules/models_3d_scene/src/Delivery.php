@@ -72,7 +72,7 @@ final class Delivery extends ControllerBase {
   /**
    * Invalidate old links when settings change on a byte-identical ZIP.
    */
-  private static function version(array $record): string {
+  public static function version(array $record): string {
     return isset($record['original']) ? hash('sha256', $record['digest'] . ':' . $record['fid']) : $record['digest'];
   }
 

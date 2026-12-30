@@ -1,0 +1,48 @@
+<?php
+
+/**
+ * @file
+ * Provides native anatomy controls for reviewed scene inventories.
+ */
+
+declare(strict_types=1);
+
+use Drupal\models_3d_anatomy\AnatomyProfile;
+
+/**
+ * Implements hook_models_3d_scene_profiles().
+ */
+function models_3d_anatomy_models_3d_scene_profiles(): array {
+  $profiles = [];
+  $entries = \Drupal::config('models_3d_anatomy.settings')->get('profiles');
+  foreach (is_array($entries) ? $entries : [] as $entry) {
+    if (!is_array($entry)) {
+      continue;
+    }
+    try {
+      $profile = new AnatomyProfile(
+        $entry,
+        \Drupal::currentUser(),
+        \Drupal::service('entity.repository'),
+        \Drupal::moduleHandler(),
+      );
+      $profiles[$profile->id()] = $profile->definition();
+    }
+    catch (\InvalidArgumentException) {
+      // A malformed deployment must never authorize a source archive.
+      continue;
+    }
+  }
+  return $profiles;
+}
+
+/**
+ * Implements hook_theme().
+ */
+function models_3d_anatomy_theme(): array {
+  return [
+    'models_3d_anatomy' => [
+      'variables' => ['options' => []],
+    ],
+  ];
+}

@@ -33,6 +33,12 @@ or a remote service.
    part, even a hidden one. Remove restricted material before import.
    A private page alone cannot restrict a published Media item.
 
+For a respiratory dataset with a reviewed inventory, enable
+[3D Anatomy](../models_3d_anatomy/README.md) and approve its JSON file
+before selecting the original ZIP. The standard scene editor and block
+remain the same. Optional [3D Model Generation](../models_3d_generation/README.md)
+has separate service settings and permissions.
+
 ## Build an assembly
 
 1. Choose **Content → Media → Add media → 3D scene**. Give it a name

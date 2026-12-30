@@ -1,0 +1,20 @@
+models_3d_generation.generate:
+  path: '/models-3d/generate/{action}'
+  defaults:
+    _controller: '\Drupal\models_3d_generation\Controller\GenerationController::request'
+  requirements:
+    _permission: 'use 3d model generation'
+    _custom_access: '\Drupal\models_3d_generation\Controller\GenerationController::access'
+    _csrf_request_header_token: 'TRUE'
+    action: 'create|status|model'
+  methods: [GET, POST]
+  options:
+    no_cache: true
+
+models_3d_generation.settings:
+  path: '/admin/config/media/models-3d/generation'
+  defaults:
+    _form: '\Drupal\models_3d_generation\Form\GenerationSettings'
+    _title: '3D model generation'
+  requirements:
+    _permission: 'administer 3d model settings'

@@ -29,7 +29,7 @@ copyFileSync(source + '/LICENSE', output + '/LICENSE.txt');
 copyJs(source + '/build/three.module.min.js', output + '/three.js');
 copyJs(source + '/build/three.core.min.js', output + '/three.core.min.js');
 
-for (const addon of ['loaders/OBJLoader', 'loaders/STLLoader']) {
+for (const addon of ['loaders/OBJLoader', 'loaders/STLLoader', 'controls/OrbitControls', 'controls/TransformControls', 'exporters/STLExporter']) {
   const code = readFileSync(source + '/examples/jsm/' + addon + '.js', 'utf8');
   if (!code.includes("from 'three';")) {
     throw new Error('Review upstream imports in ' + addon);

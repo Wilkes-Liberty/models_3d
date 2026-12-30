@@ -1,0 +1,7 @@
+models_3d_anatomy.settings:
+  path: '/admin/config/media/models-3d/anatomy'
+  defaults:
+    _form: '\Drupal\models_3d_anatomy\Form\AnatomySettings'
+    _title: '3D anatomy profiles'
+  requirements:
+    _permission: 'administer 3d anatomy profiles'

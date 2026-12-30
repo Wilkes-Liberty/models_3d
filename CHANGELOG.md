@@ -1,5 +1,14 @@
 # 3D Models changes
 
+## Unreleased
+
+[Issue #12](https://git.drupalcode.org/project/models_3d/-/work_items/12)
+adds optional [3D Anatomy](modules/models_3d_anatomy/README.md) profiles
+and [3D Model Generation](modules/models_3d_generation/README.md).
+Rebuild the [local viewer assets](README.md#install) and clear Drupal
+caches before enabling the new controls. Existing sites retain their
+current viewer, scanner and access settings.
+
 ## 1.0.0
 
 The first stable release of [3D Models](https://www.drupal.org/project/models_3d)
