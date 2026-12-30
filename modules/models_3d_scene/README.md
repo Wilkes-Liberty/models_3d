@@ -17,8 +17,9 @@ or a remote service.
    [build the viewer](../../README.md#install). Enable Media Library, the PHP ZIP
    extension and [Upload Guard](https://www.drupal.org/project/upload_guard).
    Configure a scanner and check that it is ready. Test with a small ZIP first.
-2. Set a local private file directory outside the web root. Allow enough
-   temporary storage for scanning and repackaging. Run cron regularly to
+2. Use local private storage outside the web root or set up a
+   [dedicated scene directory](#dedicated-scene-directory). Allow enough
+   temporary space for scanning and repackaging. Run cron regularly to
    clean up unused temporary files. Align the web server, PHP and scanner
    limits with the packages your editors will use.
 3. Enable **3D Model Scenes**. Give editors the appropriate Media create,
@@ -38,6 +39,45 @@ For a respiratory dataset with a reviewed inventory, enable
 before selecting the original ZIP. The standard scene editor and block
 remain the same. Optional [3D Model Generation](../models_3d_generation/README.md)
 has separate service settings and permissions.
+
+## Dedicated scene directory
+
+By default, Drupal stores packages under `private://models-3d-scenes`.
+Sites that use object storage for private files can give scenes their own
+persistent local directory. Other uploads keep their existing settings.
+An administrator with access to the server configures this option.
+
+1. Provide a separate directory accessible to PHP and cron on every
+   application server. Use the same shared, persistent filesystem and
+   path on each server. Restrict access to the service accounts that
+   need it. Keep the directory outside the web root and separate from
+   public and private storage. Never serve it through a web alias or CDN.
+2. Add the absolute, canonical directory path to the site's `settings.php`.
+   Use an existing writable directory, without symlinks or a trailing slash.
+
+   ```php
+   $settings['models_3d_scene_path'] = '/mnt/site-3d-scenes';
+   ```
+
+3. Rebuild caches. Check **Reports → Status report**, then preview and
+   save a small scene on a test site. Confirm the new package appears in
+   that directory. Verify that an authorized reader can open the scene
+   and that unpublishing the scene blocks new requests for its parts.
+
+New packages use a hidden `models3d://` file scheme. The importer still
+scans the archive and its members. Drupal manages file usage and cleanup.
+Only the scene routes can serve the parts and authorized exports. The
+Files list provides no direct download for these packages.
+
+An invalid setting stops new imports and exports that need a working
+directory. Check the mount, permissions and path before retrying. Existing
+packages keep their original storage scheme. Changing the setting never
+moves them. Preserve access to both locations and back up each with the
+database. If you relocate the dedicated directory, restore all its files
+under the new path before reopening the site. Remove the setting only
+after retiring or migrating every package that uses it. Before uninstalling,
+allow cron to remove expired previews and check for unused dedicated
+files. Drupal needs the module in order to remove those files safely.
 
 ## Build an assembly
 

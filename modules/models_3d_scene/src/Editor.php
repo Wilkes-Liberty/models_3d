@@ -82,12 +82,12 @@ final class Editor {
       '#type' => 'file',
       '#title' => t('Scene ZIP'),
       '#attributes' => ['accept' => '.zip'],
-      '#description' => t('Choose up to 95 OBJ or STL parts in a ZIP. You can include scene.json, MTL materials and PNG or JPEG textures. The viewer uses part colors. It keeps materials and images in the private original. The ZIP can contain up to 96 entries including folders. The limits are @limit compressed and 96 MiB expanded. Include only files cleared for everyone who can view the scene. Hidden parts are still accessible.', ['@limit' => ByteSizeMarkup::create(max(0, $limit))]),
+      '#description' => t('A standard ZIP can contain up to 95 OBJ or STL parts and 96 entries in total, including folders. You can include scene.json, MTL materials and PNG or JPEG textures. The viewer uses part colors. It keeps materials and images in the private original. The limits are @limit compressed and 96 MiB expanded. Include only files cleared for everyone who can view the scene. Hidden parts are still accessible.', ['@limit' => ByteSizeMarkup::create(max(0, $limit))]),
     ];
     foreach (Packages::profiles() as $profile) {
       foreach ($profile['source_archives'] ?? [] as $source) {
         $form['source']['originals'][] = [
-          '#markup' => t('<p>You can also choose the complete, verified @name ZIP (@count entries). Drupal preserves the original and displays @parts approved parts. Uploaded scripts never run.</p>', [
+          '#markup' => t('<p>You can upload the approved @name ZIP unchanged. Its @count entries are allowed under a separate review. Keep every file and folder in place. Drupal preserves the original and displays @parts approved parts. Uploaded scripts never run.</p>', [
             '@name' => $source['label'],
             '@count' => $source['entries'],
             '@parts' => count($source['files']),

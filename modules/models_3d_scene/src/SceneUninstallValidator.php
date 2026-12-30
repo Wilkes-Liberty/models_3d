@@ -9,6 +9,7 @@ use Drupal\Core\Extension\ModuleUninstallValidatorInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslationInterface;
 use Drupal\field\FieldStorageConfigInterface;
+use Drupal\models_3d_scene\StreamWrapper\SceneStream;
 
 /**
  * Protects saved scenes from losing their Media source and private file access.
@@ -51,6 +52,14 @@ final class SceneUninstallValidator implements ModuleUninstallValidatorInterface
       ->range(0, 1)
       ->execute()) {
       return [(string) $this->t('Migrate or delete all 3D scene Media items, including drafts, before uninstalling 3D Model Scenes')];
+    }
+    // Core cannot clean up a dedicated URI after its wrapper is uninstalled.
+    if ($this->entityTypeManager->getStorage('file')->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('uri', SceneStream::PREFIX, 'STARTS_WITH')
+      ->range(0, 1)
+      ->execute()) {
+      return [(string) $this->t('Retire remaining dedicated scene files, including temporary previews, before uninstalling 3D Model Scenes. Run cron after the temporary file retention period.')];
     }
     return [];
   }

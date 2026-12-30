@@ -4,3 +4,7 @@ services:
     arguments: ['@entity_type.manager', '@string_translation']
     tags:
       - { name: module_install.uninstall_validator }
+  stream_wrapper.models3d:
+    class: Drupal\models_3d_scene\StreamWrapper\SceneStream
+    tags:
+      - { name: stream_wrapper, scheme: models3d }
