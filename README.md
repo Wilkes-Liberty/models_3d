@@ -57,6 +57,26 @@ required. Sites that already provide these files can implement
 hook_models_3d_library_path_alter() instead. Check Reports → Status report
 for missing assets. Clear Drupal caches after changing the library path.
 
+## Set site defaults
+
+1. Grant **Administer 3D model settings** to trusted site administrators.
+   Open **Configuration → Media → 3D Models** at
+   `/admin/config/media/models-3d`, or choose **Configure** on Extend.
+2. Check which viewer files are present. Ask the deployment team to build
+   missing libraries. Choose a local library for STL and OBJ. GLB and glTF
+   always use Google model-viewer.
+3. Leave **When requested** selected to avoid downloading large models before
+   a visitor asks. **When the page opens** starts loading every model that
+   follows this setting. Save and test a representative page on a phone.
+4. Under **Manage display**, choose **Site default** in the formatter to
+   follow the site library. A single-model block can inherit either setting
+   or specify its own. Saved explicit choices stay in effect. Scenes use
+   their own viewer. Settings controlled by a deployment appear read-only.
+
+After an upgrade, run database updates and rebuild caches. Existing sites
+start with Three.js and visitor activation. Saving these defaults does not
+grant access to files, change storage or install JavaScript.
+
 ## Choose a renderer
 
 | Input | Renderer | Use |

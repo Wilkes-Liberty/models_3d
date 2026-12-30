@@ -132,12 +132,16 @@ class ModelBlock extends BlockBase implements ContainerFactoryPluginInterface {
       '#description' => $this->t('Leave blank to use the text alternative saved with the model. Enter a description here only if this page needs a different explanation.'),
       '#default_value' => $this->configuration['alternative'] ?? '',
     ];
-    $form['renderer'] = Viewer::rendererElement($this->configuration['renderer'] ?? 'three');
+    $form['renderer'] = Viewer::rendererElement($this->configuration['renderer'] ?? 'site');
     $form['loading'] = [
       '#type' => 'select',
       '#title' => $this->t('Load the model'),
-      '#options' => ['request' => $this->t('When requested'), 'immediate' => $this->t('When the page opens')],
-      '#default_value' => $this->configuration['loading'] ?? 'request',
+      '#options' => [
+        'site' => $this->t('Site default'),
+        'request' => $this->t('When requested'),
+        'immediate' => $this->t('When the page opens'),
+      ],
+      '#default_value' => $this->configuration['loading'] ?? 'site',
       '#description' => $this->t('Choose When requested for large files. When the page opens starts the download immediately, even if the visitor never uses the model.'),
     ];
     return $form;
@@ -183,7 +187,7 @@ class ModelBlock extends BlockBase implements ContainerFactoryPluginInterface {
     $media = $this->manager->getStorage('media')->load($form_state->getValue('model'));
     $this->configuration['media_uuid'] = $media->uuid();
     $this->configuration['alternative'] = trim($form_state->getValue('alternative'));
-    $this->configuration['renderer'] = $form_state->getValue('renderer') ?? 'three';
+    $this->configuration['renderer'] = $form_state->getValue('renderer') ?? 'site';
     $this->configuration['loading'] = $form_state->getValue('loading');
   }
 
@@ -206,7 +210,7 @@ class ModelBlock extends BlockBase implements ContainerFactoryPluginInterface {
     $build['model'] = $model['field']->view([
       'type' => 'models_3d_viewer',
       'label' => 'hidden',
-      'settings' => ['renderer' => $this->configuration['renderer'] ?? 'three'],
+      'settings' => ['renderer' => $this->configuration['renderer'] ?? 'site'],
     ]);
     if (isset($build['model'][0]['description'])) {
       $item = &$build['model'][0];
@@ -218,7 +222,9 @@ class ModelBlock extends BlockBase implements ContainerFactoryPluginInterface {
       if ($alternative !== '') {
         $item['description']['text']['#plain_text'] = $alternative;
       }
-      $item['#attributes']['data-loading'] = $this->configuration['loading'] ?? 'request';
+      if (in_array($this->configuration['loading'] ?? 'site', ['request', 'immediate'], TRUE)) {
+        $item['#attributes']['data-loading'] = $this->configuration['loading'];
+      }
     }
     return $build;
   }

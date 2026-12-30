@@ -42,7 +42,7 @@ final class ModelFormatter extends FileFormatterBase {
    * {@inheritdoc}
    */
   public static function defaultSettings(): array {
-    return ['renderer' => 'three'] + parent::defaultSettings();
+    return ['renderer' => 'site'] + parent::defaultSettings();
   }
 
   /**
@@ -83,7 +83,7 @@ final class ModelFormatter extends FileFormatterBase {
       $format = strtolower(pathinfo($file->getFilename(), PATHINFO_EXTENSION));
       $url = $this->urls->generate($file->getFileUri());
       if (!$url->isExternal() && in_array($format, ['stl', 'obj', 'glb', 'gltf'], TRUE)) {
-        $elements[$delta] = Viewer::build($url, $format, $file->getFilename(), (string) $items[$delta]->get('description')->getValue(), renderer: $this->getSetting('renderer'));
+        $elements[$delta] = Viewer::build($url, $format, $file->getFilename(), (string) $items[$delta]->get('description')->getValue(), loading: 'site', renderer: $this->getSetting('renderer'));
       }
     }
     return $elements;

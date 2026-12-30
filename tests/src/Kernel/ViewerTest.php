@@ -164,4 +164,17 @@ final class ViewerTest extends KernelTestBase {
     }
   }
 
+  /**
+   * Site settings invalidate inherited defaults and preserve explicit choices.
+   */
+  public function testSiteDefaults(): void {
+    $file = Url::fromUri('base:sample.obj');
+    $this->config('models_3d.settings')->set('loading', 'immediate')->set('renderer', 'three')->save();
+    $auto = Viewer::build($file, 'obj', 'Sample', 'Cone', loading: 'site', renderer: 'site');
+    $this->assertSame('immediate', $auto['#attributes']['data-loading']);
+    $this->assertContains('config:models_3d.settings', $auto['#cache']['tags']);
+    $manual = Viewer::build($file, 'obj', 'Sample', 'Cone', loading: 'request');
+    $this->assertSame('request', $manual['#attributes']['data-loading']);
+  }
+
 }

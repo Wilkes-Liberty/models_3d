@@ -8,3 +8,11 @@ models_3d.metadata:
     _user_is_logged_in: 'TRUE'
     uuid: '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}'
   methods: [GET]
+
+models_3d.settings:
+  path: '/admin/config/media/models-3d'
+  defaults:
+    _form: '\Drupal\models_3d\Form\ViewerSettings'
+    _title: '3D Models'
+  requirements:
+    _permission: 'administer 3d model settings'

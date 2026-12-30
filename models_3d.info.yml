@@ -6,3 +6,4 @@ core_version_requirement: ^10.3 || ^11
 dependencies:
   - drupal:file
   - drupal:media
+configure: models_3d.settings

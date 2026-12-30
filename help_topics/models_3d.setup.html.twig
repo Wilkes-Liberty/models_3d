@@ -6,6 +6,7 @@ top_level: true
 <p>{% trans %}Expand each step for instructions. If you have access to the status report, you can open it at the end of this guide. The optional Tour highlights the 3D model upload widget for the model Media type. If your site uses a different machine name, follow the Tour instructions in the module README. The same steps work when Tour is absent.{% endtrans %}</p>
 <details open>
   <summary>{% trans %}1. Prepare the viewer{% endtrans %}</summary>
+  <p>{% trans %}Site administrators with the Administer 3D model settings permission can open Configuration → Media → 3D Models to check local libraries and set defaults. Choose When requested to save bandwidth. In a single-model block, choose Site default to follow changes. A specific choice takes precedence.{% endtrans %}</p>
   <p>{% trans %}Ask the deployment team to build and deploy the local viewer libraries using the module README. If the preview libraries are missing, visitors can still read the description and download the file. Check the status report below before uploading.{% endtrans %}</p>
 </details>
 <details>
@@ -16,7 +17,7 @@ top_level: true
 <details>
   <summary>{% trans %}3. Describe the model{% endtrans %}</summary>
   <p>{% trans %}Go to Content, then Media. Search by name before adding a model. If the item already exists, you can use it on several pages. To create a new item, choose Add media, then 3D model.{% endtrans %}</p>
-  <p>{% trans %}Upload a supported STL, OBJ, GLB or self-contained glTF file. If validation names a missing vertex, collapsed triangle or external resource, export a corrected file. The refused upload does not replace an existing file. Explain the shape, scale, units, resolution and a source readers can verify. Add a still image next to the model if a poster is required.{% endtrans %}</p>
+  <p>{% trans %}Upload a supported STL, OBJ, GLB or self-contained glTF file. If validation names a missing vertex, collapsed triangle or external resource, export a corrected file. The refused upload does not replace an existing file. Explain the shape, scale, units, resolution and a source readers can verify. Add a still image next to the model if a poster is required. Choose an image style that fits narrow screens.{% endtrans %}</p>
 </details>
 <details>
   <summary>{% trans %}4. Place a published model{% endtrans %}</summary>
