@@ -4,6 +4,17 @@ Display local STL, OBJ, GLB and glTF files in Drupal File fields or place
 published Media in Layout Builder. The default surface viewer uses Three.js.
 Descriptions and downloads work without JavaScript or WebGL.
 
+## Core compatibility and upgrades
+
+Use a supported Drupal 11 release for new sites. The base module still
+declares compatibility with Drupal 10.3 and later 10.x releases for sites
+in transition. [Drupal 10 has reached end of life](https://www.drupal.org/project/drupal/releases/10.6.24).
+A fresh install on that branch can fail dependency resolution.
+
+Back up the database and files. Deploy the viewer assets described below,
+run database updates and rebuild caches. Test an existing model and its
+text alternative as a visitor before publishing new content. See the [change history](CHANGELOG.md).
+
 ## Choose what to create
 
 - Use **3D model** for a single public file. Enable the optional 3D Models Library
@@ -31,8 +42,8 @@ placement in an approved scene. The instructions below also work without Help.
 
 ## Install
 
-Use Drupal 10.3 or later in the 10.x series, or Drupal 11. Enable 3D Models
-and its core File and Media dependencies. The module adds no roles or grants.
+Enable [3D Models](https://www.drupal.org/project/models_3d) with core File
+and Media. The module adds no roles or grants.
 
 In the module directory, build the local viewer during deployment.
 

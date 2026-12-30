@@ -1,6 +1,24 @@
 # 3D Models changes
 
-## Unreleased
+## 1.0.0
+
+The first stable release of [3D Models](https://www.drupal.org/project/models_3d)
+supports single files, reusable model Media and [multipart scenes](modules/models_3d_scene/README.md).
+A site can use all three without [Visualizations](https://www.drupal.org/project/visualizations).
+Scenes require core Media Library, PHP ZIP, local private storage and a
+working [Upload Guard](https://www.drupal.org/project/upload_guard)
+scanner. When you import a ZIP, the scene preserves the original archive
+and renders supported geometry.
+For a complete application with its own scripts and navigation, see the
+[interactive application guide](https://git.drupalcode.org/project/visualizations/-/blob/1.x/modules/visualizations_app/README.md).
+
+After upgrading, run Drupal database updates,
+[rebuild the local viewer files](README.md#install) and clear caches. Deploy the decoder files and
+license notices with the bundles. Check **Configuration → Media → 3D Models**
+and test a published model with and without WebGL. Existing placements
+keep their explicit library and loading choices.
+
+## 1.0.0-beta5
 
 Site administrators can check local viewer files and set the preferred
 library and loading behavior under Configuration → Media → 3D Models.
