@@ -74,6 +74,12 @@ test.describe('viewer engines under CSP', () => {
       await waitReady(page);
       const viewer = page.locator('#primary model-viewer');
       await expect(viewer).toBeVisible();
+      await viewer.focus();
+      await expect(viewer).toBeFocused();
+      await expect(viewer).toHaveRole('group');
+      await expect(viewer).toHaveAccessibleName('Triangle');
+      await expect(viewer).toHaveAccessibleDescription(/arrow keys to rotate/);
+      await expect(viewer.getByRole('img', { name: 'Triangle' })).toBeVisible();
       const src = await viewer.evaluate((node) => node.src);
       expect(src).toMatch(/^blob:/);
       expect(
