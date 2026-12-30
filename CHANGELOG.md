@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Site administrators can check local viewer files and set the preferred
+library and loading behavior under Configuration → Media → 3D Models.
+Single-model blocks can follow these defaults or keep their own choices.
+
+## 1.0.0-beta4
+
 The surface viewers support drag, pan, pinch and keyboard navigation. The
 optional [scene editor](modules/models_3d_scene/README.md) combines OBJ and
 STL parts in a reusable Media item. Editors can label and position parts,

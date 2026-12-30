@@ -11,9 +11,21 @@ use Drupal\Core\Url;
 final class Viewer {
 
   /**
+   * Checks for both supported loaders in the deployed library directory.
+   */
+  public static function hasThreeFiles(): bool {
+    $path = \Drupal::root() . '/' . models_3d_library_path();
+    $three = TRUE;
+    foreach (['three.js', 'three.core.min.js', 'OBJLoader.js', 'STLLoader.js'] as $file) {
+      $three = $three && is_readable($path . $file) && filesize($path . $file);
+    }
+    return $three;
+  }
+
+  /**
    * Offers only engines deployed on this site.
    */
-  public static function rendererElement(string $selected): array {
+  public static function rendererElement(string $selected, bool $inherit = TRUE): array {
     $options = ['three' => 'Three.js'];
     if (models_3d_babylon_path()) {
       $options['babylon'] = 'Babylon.js';
@@ -21,14 +33,23 @@ final class Viewer {
     if (models_3d_asset('vtk.js')) {
       $options['vtk'] = 'VTK.js';
     }
+    if ($inherit) {
+      $options = ['site' => t('Site default')] + $options;
+    }
     return [
       '#type' => 'select',
       '#title' => t('Rendering library'),
       '#options' => $options,
       '#default_value' => isset($options[$selected]) ? $selected : 'three',
       '#description' => t('Use Three.js for the default STL or OBJ view. Preview the model before switching libraries. GLB and glTF always use Google model-viewer.'),
-      '#access' => count($options) > 1,
     ];
+  }
+
+  /**
+   * Falls back to visitor activation for missing or invalid configuration.
+   */
+  public static function defaultLoading(): string {
+    return \Drupal::config('models_3d.settings')->get('loading') === 'immediate' ? 'immediate' : 'request';
   }
 
   /**
@@ -37,6 +58,13 @@ final class Viewer {
   public static function build(Url $url, string $format, string $title, string $alternative, ?int $triangles = NULL, string $loading = 'request', string $renderer = 'three'): array {
     if ($url->isExternal() || !in_array($format, ['obj', 'stl', 'glb', 'gltf'], TRUE)) {
       throw new \InvalidArgumentException('Expected a supported local model.');
+    }
+    $inherit = $renderer === 'site' || $loading === 'site';
+    if ($renderer === 'site') {
+      $renderer = \Drupal::config('models_3d.settings')->get('renderer') ?? 'three';
+    }
+    if ($loading === 'site') {
+      $loading = self::defaultLoading();
     }
     $download = t('Download @name (@format)', [
       '@name' => $title,
@@ -75,6 +103,9 @@ final class Viewer {
         ],
       ],
     ];
+    if ($inherit) {
+      $build['#cache']['tags'][] = 'config:models_3d.settings';
+    }
     if ($triangles !== NULL) {
       $build['count'] = [
         '#type' => 'container',

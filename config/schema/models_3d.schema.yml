@@ -26,3 +26,18 @@ field.formatter.settings.models_3d_viewer:
     renderer:
       type: string
       label: 'Rendering library'
+
+models_3d.settings:
+  type: config_object
+  label: '3D model defaults'
+  mapping:
+    renderer:
+      type: string
+      label: 'Default rendering library'
+      constraints:
+        Choice: [three, babylon, vtk]
+    loading:
+      type: string
+      label: 'Default loading policy'
+      constraints:
+        Choice: [request, immediate]

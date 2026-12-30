@@ -1,0 +1,5 @@
+models_3d.settings:
+  title: '3D Models'
+  description: 'Choose how visitors open a model and check which viewers are installed.'
+  route_name: models_3d.settings
+  parent: system.admin_config_media
