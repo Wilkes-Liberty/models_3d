@@ -1,0 +1,5 @@
+models_3d_anatomy.settings:
+  title: '3D anatomy profiles'
+  description: 'Review the source inventory and configure optional airway controls for compatible scenes.'
+  route_name: models_3d_anatomy.settings
+  parent: system.admin_config_media

@@ -16,6 +16,7 @@ use Drupal\file\FileUsage\DatabaseFileUsageBackend;
 use Drupal\media\MediaInterface;
 use Drupal\models_3d_scene\Editor;
 use Drupal\models_3d_scene\Packages;
+use Drupal\models_3d_scene\StreamWrapper\SceneStream;
 
 /**
  * Implements hook_form_BASE_FORM_ID_alter().
@@ -84,7 +85,7 @@ function models_3d_scene_media_delete(MediaInterface $media): void {
       ->range(0, 50)
       ->execute()->fetchCol();
     foreach (File::loadMultiple($ids) as $file) {
-      if (!str_starts_with($file->getFileUri(), Packages::DIRECTORY . '/')) {
+      if (!Packages::protectedUri($file->getFileUri())) {
         continue;
       }
       $record = $records->get($file->uuid());
@@ -102,7 +103,7 @@ function models_3d_scene_media_delete(MediaInterface $media): void {
  * The scene routes enforce publication, version selection and export access.
  */
 function models_3d_scene_file_download($uri) {
-  if (str_starts_with($uri, Packages::DIRECTORY . '/')) {
+  if (Packages::protectedUri($uri)) {
     return -1;
   }
 }
@@ -111,7 +112,7 @@ function models_3d_scene_file_download($uri) {
  * Implements hook_file_delete().
  */
 function models_3d_scene_file_delete(FileInterface $file): void {
-  if (str_starts_with($file->getFileUri(), Packages::DIRECTORY . '/')) {
+  if (Packages::protectedUri($file->getFileUri())) {
     \Drupal::keyValue('models_3d_scene')->delete($file->uuid());
   }
 }
@@ -143,6 +144,13 @@ function models_3d_scene_runtime_requirements(): array {
     $result['models_3d_scene_zip'] = [
       'title' => t('3D scene import'),
       'description' => t('Enable the PHP ZIP extension to import and export scenes.'),
+      'severity' => enum_exists($enum) ? $enum::Error : 2,
+    ];
+  }
+  if (SceneStream::configured() && (!($path = SceneStream::directory()) || !is_writable($path))) {
+    $result['models_3d_scene_path'] = [
+      'title' => t('Dedicated 3D scene storage'),
+      'description' => t('Set models_3d_scene_path to a writable, absolute directory outside the web root and separate from public and private file storage. Check the mount on every server.'),
       'severity' => enum_exists($enum) ? $enum::Error : 2,
     ];
   }

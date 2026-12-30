@@ -10,6 +10,7 @@ use Drupal\file\FileInterface;
 use Drupal\media\Entity\Media;
 use Drupal\media\MediaInterface;
 use Drupal\models_3d\ModelMedia;
+use Drupal\models_3d_scene\StreamWrapper\SceneStream;
 
 /**
  * Binds each inspected package to its Media item and exact file content.
@@ -35,9 +36,23 @@ final class Packages {
   }
 
   /**
+   * Covers both current and historical package URIs regardless of settings.
+   */
+  public static function protectedUri(string $uri): bool {
+    return str_starts_with($uri, self::DIRECTORY . '/') || str_starts_with($uri, SceneStream::PREFIX);
+  }
+
+  /**
    * Provides a bounded, private destination outside the document root.
    */
   private static function path(): string {
+    if (SceneStream::configured()) {
+      $path = SceneStream::directory();
+      if (!$path || !is_writable($path)) {
+        throw new \RuntimeException('Ask an administrator to check the dedicated 3D scene storage directory.');
+      }
+      return $path . '/' . bin2hex(random_bytes(24)) . '.zip';
+    }
     $fs = \Drupal::service('file_system');
     $directory = self::DIRECTORY;
     if (!$fs->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY)
@@ -53,9 +68,14 @@ final class Packages {
    */
   public static function local(FileInterface $file): string {
     $uri = $file->getFileUri();
-    $path = \Drupal::service('file_system')->realpath($uri);
-    if (!preg_match('~^private://models-3d-scenes/[a-f0-9]{48}\.zip$~D', $uri)
-      || !$path || !is_file($path) || is_link($path) || realpath($path) !== $path) {
+    if (!preg_match('~^(?:private://models-3d-scenes/|models3d://)[a-f0-9]{48}\.zip$~D', $uri)) {
+      throw new \RuntimeException('The scene package is unavailable.');
+    }
+    $fs = \Drupal::service('file_system');
+    $root = str_starts_with($uri, SceneStream::PREFIX) ? SceneStream::directory() : $fs->realpath(self::DIRECTORY);
+    $path = $fs->realpath($uri);
+    if (!$root || !$path || $path !== $root . '/' . basename($uri) || !is_file($path)
+      || is_link($path) || realpath($path) !== $path || str_starts_with($path, realpath(DRUPAL_ROOT) . '/')) {
       throw new \RuntimeException('The scene package is unavailable.');
     }
     return $path;
@@ -155,7 +175,11 @@ final class Packages {
    * Registers verified bytes with Drupal's temporary file lifecycle.
    */
   private static function register(string $path, MediaInterface $media, array $record): array {
-    $uri = self::DIRECTORY . '/' . basename($path);
+    $prefix = SceneStream::configured() ? SceneStream::PREFIX : self::DIRECTORY . '/';
+    $uri = $prefix . basename($path);
+    if (\Drupal::service('file_system')->realpath($uri) !== $path) {
+      throw new \RuntimeException('The scene storage location changed. Preview the package again.');
+    }
     $file = File::create([
       'uri' => $uri,
       'filename' => basename($path),

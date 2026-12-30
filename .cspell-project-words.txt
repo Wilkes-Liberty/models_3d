@@ -90,3 +90,9 @@ vdisk
 vlocal
 vstart
 Supercompressed
+autorotate
+lerp
+maxmemory
+reparented
+undeformed
+webglcontextrestored

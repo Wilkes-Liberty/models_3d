@@ -1,0 +1,4 @@
+use 3d model generation:
+  title: 'Use 3D model generation'
+  description: 'Send metric dimensions to the approved service and retrieve generated surfaces in the same browser session. Service fees may apply.'
+  restrict access: true

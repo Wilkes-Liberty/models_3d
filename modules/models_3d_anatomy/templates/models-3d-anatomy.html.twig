@@ -1,0 +1,652 @@
+{% macro camera(editor) %}
+  <div class="lung-toolbar" role="group" aria-label="{{ 'Camera controls'|t }}">
+    {% set groups = [
+      {
+        name: 'Rotate'|t,
+        actions: {
+          left: ['←', 'Rotate left'|t],
+          right: ['→', 'Rotate right'|t],
+          up: ['↑', 'Rotate up'|t],
+          down: ['↓', 'Rotate down'|t],
+        },
+      },
+      {
+        name: 'Zoom'|t,
+        actions: {
+          in: ['+', 'Zoom in'|t],
+          out: ['−', 'Zoom out'|t],
+        },
+      },
+    ] %}
+    {% for group in groups %}
+      <div>
+        <span aria-hidden="true">{{ group.name }}</span>
+        {% for action, control in group.actions %}
+          <button type="button" data-camera="{{ action }}" class="anatomy-button anatomy-button--outline" aria-label="{{ control[1] }}" title="{{ control[1] }}">{{ control[0] }}</button>
+        {% endfor %}
+      </div>
+    {% endfor %}
+    {% if editor %}
+      <button class="anatomy-button anatomy-button--unstyled" type="button" data-part="lung-ffd-reset">{{ 'Reset view'|t }}</button>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% set generation_enabled = options.routes is not empty %}
+<div class="models-3d-anatomy" data-options="{{ options|json_encode|escape('html_attr') }}">
+  <div class="lung-heading">
+    <h2>{{ options.title }}</h2>
+    <p role="status" data-part="lung-status"></p>
+  </div>
+  <p class="lung-intro">{{ 'Explore the face and the upper airway where it connects to the lower airway. Inspect six parts or use a grid to change their shape.'|t }}</p>
+  <button type="button" data-part="launch" class="anatomy-button" hidden>{{ 'Launch respiratory model'|t }}</button>
+  {% if options.notes %}
+    <details class="anatomy-source">
+      <summary>{{ 'About the original files'|t }}</summary>
+      <p>{{ options.notes }}</p>
+    </details>
+  {% endif %}
+  <noscript>
+    <p>{{ 'The interactive controls require JavaScript and WebGL.'|t }}</p>
+  </noscript>
+
+  <details data-part="lung-instructions" class="lung-options" hidden>
+    <summary>{{ 'How to use this model'|t }}</summary>
+    <ol>
+      <li>{{ 'Choose a face in Model options. Use the view controls to look around without dragging.'|t }}</li>
+      <li>{{ 'Open Upper airway to inspect the original shape or edit individual parts.'|t }}</li>
+      {% if generation_enabled %}
+        <li>{{ 'Open Lower airway to enter measurements and review download options.'|t }}</li>
+      {% else %}
+        <li>{{ 'Open Review to check the model you selected.'|t }}</li>
+      {% endif %}
+    </ol>
+    <p>{{ 'Use the left and right arrow keys on the tabs to switch sections. Use Tab to reach the controls in each section.'|t }}</p>
+  </details>
+
+  <div data-part="lung-alert" class="anatomy-alert anatomy-alert--error" role="alert" hidden>
+    <div>
+      <p>{{ 'Model error'|t }}</p>
+      <p class="anatomy-alert__text">{{ 'Error'|t }}</p>
+    </div>
+  </div>
+
+  {% if generation_enabled %}
+    <div data-part="lung-progress-panel" hidden>
+      <label class="anatomy-label" data-for="lung-progress">{{ 'Generation progress'|t }}</label>
+      <progress data-part="lung-progress" max="100" value="0">0%</progress>
+      <button type="button" data-part="lung-stop" class="anatomy-button anatomy-button--outline">{{ 'Stop waiting'|t }}</button>
+      <div data-part="lung-progress-text" role="status" class="anatomy-hint">{{ 'Not started'|t }}</div>
+    </div>
+  {% endif %}
+
+  <div data-part="lung-model-app" hidden>
+    <div class="anatomy-row anatomy-panels">
+      <div class="lung-stage">
+        <div
+          data-part="lung-viewer"
+          tabindex="-1"
+          class="lung-viewport"
+          role="img"
+          aria-label="{{ '3D head and respiratory tract. Adjust the model using the following controls.'|t }}"
+        ></div>
+        {{ _self.camera(false) }}
+        <div data-part="lung-gestures-off" class="lung-gestures-off" hidden>
+          <span>{{ 'Mouse and touch controls are off.'|t }}</span>
+          <button type="button" data-part="lung-enable-gestures" class="anatomy-button">{{ 'Enable drag and zoom'|t }}</button>
+        </div>
+
+        <details class="lung-options">
+          <summary>{{ 'View controls and cutaway'|t }}</summary>
+          <p class="anatomy-hint">{{ 'Drag to rotate and scroll over the model to zoom. Turn on Autorotate to spin the model automatically.'|t }}</p>
+          <div class="lung-playback">
+            <div>
+              <button
+                data-part="lung-autorotate"
+                class="anatomy-button anatomy-button--outline"
+                type="button"
+                aria-pressed="false"
+              >
+                {{ 'Autorotate'|t }}
+              </button>
+            </div>
+            <div>
+              <button
+                data-part="lung-orbit"
+                class="anatomy-button anatomy-button--outline"
+                type="button"
+                aria-pressed="true"
+              >
+                {{ 'Drag and zoom'|t }}
+              </button>
+            </div>
+            <div>
+              <label class="anatomy-label" data-for="lung-transparency"
+                >{{ 'Face transparency'|t }} <span data-part="lung-transparency-value">0%</span></label
+              >
+              <input data-part="lung-transparency" data-aria-describedby="lung-transparency-help" class="anatomy-range" type="range" min="0" max="100" value="0" />
+            </div>
+          </div>
+          <p class="anatomy-hint" data-part="lung-transparency-help">{{ 'Increase transparency to see the airway through the face.'|t }}</p>
+          <p class="anatomy-hint" data-part="lung-cut-help">{{ 'Slice through the preview to see inside. This only changes the view.'|t }}</p>
+          <label class="anatomy-label" data-for="lung-axis">{{ 'Cut direction'|t }}</label>
+          <select class="anatomy-select" data-part="lung-axis" data-aria-describedby="lung-cut-help">
+            <option value="">{{ 'Full view'|t }}</option>
+            <option value="x">{{ 'Side to side (X)'|t }}</option>
+            <option value="y">{{ 'Top to bottom (Y)'|t }}</option>
+            <option value="z">{{ 'Front to back (Z)'|t }}</option>
+          </select>
+          <label class="anatomy-label" data-for="lung-depth">{{ 'Cut depth'|t }} <span data-part="lung-depth-value">50%</span></label>
+          <input class="anatomy-range" data-part="lung-depth" data-aria-describedby="lung-cut-help" type="range" min="1" max="99" value="50" disabled />
+        </details>
+        <button data-part="lung-reset-model" class="anatomy-button anatomy-button--unstyled" type="button" hidden>
+          {{ 'Clear airway selection'|t }}
+        </button>
+      </div>
+
+      <div>
+        <div class="lung-settings">
+          <div
+
+            role="tablist"
+            aria-label="{{ 'Model sections'|t }}"
+          >
+            <button
+              data-part="lung-tab-model"
+              class="anatomy-button anatomy-button--unstyled"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              data-aria-controls="lung-panel-model"
+            >
+              {{ 'Model options'|t }}
+            </button>
+            <button
+              data-part="lung-tab-upper"
+              class="anatomy-button anatomy-button--unstyled"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-aria-controls="lung-panel-upper"
+            >
+              {{ 'Upper airway'|t }}
+            </button>
+            <button
+              data-part="lung-tab-lower"
+              class="anatomy-button anatomy-button--unstyled"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-aria-controls="lung-panel-lower"
+            >
+              {{ generation_enabled ? 'Lower airway'|t : 'Review'|t }}
+            </button>
+          </div>
+
+          <div
+            data-part="lung-panel-model"
+            role="tabpanel"
+            data-aria-labelledby="lung-tab-model"
+          >
+            <label class="anatomy-label" data-for="lung-base-model">{{ 'Base model'|t }}</label>
+            <p class="anatomy-hint" data-part="lung-base-help">{{ 'Choose a starting face and mouth position for the preview.'|t }}</p>
+            <select data-part="lung-base-model" data-aria-describedby="lung-base-help" class="anatomy-select">
+              <option value="male-closed">{{ 'Male Closed Mouth'|t }}</option>
+              <option value="female-closed">{{ 'Female Closed Mouth'|t }}</option>
+              <option value="male-open">{{ 'Male Open Mouth'|t }}</option>
+              <option value="female-open">{{ 'Female Open Mouth'|t }}</option>
+            </select>
+
+            <fieldset>
+              <legend>{{ 'Race (%)'|t }}</legend>
+              <p class="anatomy-hint" data-part="lung-percent-help">{{ 'Adjust the face preview. The four values can total up to 100%.'|t }}</p>
+              <p data-part="lung-remaining" class="lung-remaining">{{ '@count% available'|t({'@count': 100}) }}</p>
+
+              <label class="anatomy-label" data-for="lung-african">{{ 'African'|t }}</label>
+              <div class="anatomy-row anatomy-pair">
+                <div>
+                  <input
+                    data-part="lung-african"
+                    class="anatomy-range"
+                    data-morph-index="0"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value="0"
+                    data-aria-describedby="lung-percent-help"
+                    aria-label="{{ 'Percentage African'|t }}"
+                  />
+                </div>
+                <div>
+                  <input
+                    class="anatomy-input"
+                    type="number"
+                    min="0"
+                    max="100"
+                    value="0"
+                    data-aria-describedby="lung-percent-help"
+                    aria-label="{{ 'Percentage African numeric value'|t }}"
+                  />
+                </div>
+              </div>
+
+              <label class="anatomy-label" data-for="lung-east-asian">{{ 'East Asian'|t }}</label>
+              <div class="anatomy-row anatomy-pair">
+                <div>
+                  <input
+                    data-part="lung-east-asian"
+                    class="anatomy-range"
+                    data-morph-index="1"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value="0"
+                    data-aria-describedby="lung-percent-help"
+                    aria-label="{{ 'Percentage East Asian'|t }}"
+                  />
+                </div>
+                <div>
+                  <input
+                    class="anatomy-input"
+                    type="number"
+                    min="0"
+                    max="100"
+                    value="0"
+                    data-aria-describedby="lung-percent-help"
+                    aria-label="{{ 'Percentage East Asian numeric value'|t }}"
+                  />
+                </div>
+              </div>
+
+              <label class="anatomy-label" data-for="lung-european">{{ 'European'|t }}</label>
+              <div class="anatomy-row anatomy-pair">
+                <div>
+                  <input
+                    data-part="lung-european"
+                    class="anatomy-range"
+                    data-morph-index="2"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value="0"
+                    data-aria-describedby="lung-percent-help"
+                    aria-label="{{ 'Percentage European'|t }}"
+                  />
+                </div>
+                <div>
+                  <input
+                    class="anatomy-input"
+                    type="number"
+                    min="0"
+                    max="100"
+                    value="0"
+                    data-aria-describedby="lung-percent-help"
+                    aria-label="{{ 'Percentage European numeric value'|t }}"
+                  />
+                </div>
+              </div>
+
+              <label class="anatomy-label" data-for="lung-south-asian">{{ 'South Asian'|t }}</label>
+              <div class="anatomy-row anatomy-pair">
+                <div>
+                  <input
+                    data-part="lung-south-asian"
+                    class="anatomy-range"
+                    data-morph-index="3"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value="0"
+                    data-aria-describedby="lung-percent-help"
+                    aria-label="{{ 'Percentage South Asian'|t }}"
+                  />
+                </div>
+                <div>
+                  <input
+                    class="anatomy-input"
+                    type="number"
+                    min="0"
+                    max="100"
+                    value="0"
+                    data-aria-describedby="lung-percent-help"
+                    aria-label="{{ 'Percentage South Asian numeric value'|t }}"
+                  />
+                </div>
+              </div>
+            </fieldset>
+            <hr />
+            <p class="anatomy-hint" data-part="lung-age-help">{{ 'Use the slider or enter an age from 18 to 70 years.'|t }}</p>
+            <label class="anatomy-label" data-for="lung-age">{{ 'Age'|t }}</label>
+            <div class="anatomy-row anatomy-pair">
+              <div>
+                <input
+                  data-part="lung-age" data-aria-describedby="lung-age-help"
+                  class="anatomy-range"
+                  data-morph-index="4"
+                  type="range"
+                  min="18"
+                  max="70"
+                  value="20"
+                  aria-label="{{ 'Age'|t }}"
+                />
+              </div>
+              <div>
+                <input
+                  class="anatomy-input"
+                  type="number"
+                  min="18"
+                  max="70"
+                  value="20"
+                  aria-label="{{ 'Age numeric value'|t }}" data-aria-describedby="lung-age-help"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div
+            data-part="lung-panel-upper"
+            role="tabpanel"
+            data-aria-labelledby="lung-tab-upper"
+            hidden
+          >
+            <div data-part="lung-upper-options">
+              <h3>{{ 'Editable upper airway parts'|t }}</h3>
+              <p>{{ 'Inspect all six parts together or edit a part on its own.'|t }}</p>
+              <div{% if not options.extra %} hidden{% endif %}>
+                <label class="anatomy-label" data-for="lung-resolution">{{ 'Upper airway source'|t }}</label>
+                <select class="anatomy-select" data-part="lung-resolution" data-aria-describedby="lung-resolution-help">
+                  <option value="low" selected>{{ 'Original parts'|t }}</option>
+                  {% if options.extra %}<option value="high">{{ 'Additional high-resolution parts'|t }}</option>{% endif %}
+                </select>
+                <p class="anatomy-hint" data-part="lung-resolution-help">{{ 'The site provides the high-resolution parts separately. Switching sets keeps the original files intact.'|t }}</p>
+              </div>
+              <button data-part="lung-use-default-upper" class="anatomy-button" type="button">
+                {{ 'Inspect the six parts'|t }}
+              </button>
+              <div data-part="lung-upper-review" hidden>
+                <p data-part="lung-upper-summary"></p>
+                <button data-part="lung-continue" class="anatomy-button" type="button">
+                  {{ generation_enabled ? 'Continue to lower airway'|t : 'Review model'|t }}
+                </button>
+              </div>
+              <h3>{{ 'Custom shape'|t }}</h3>
+              <p>{{ 'Choose one of six parts and move points on a grid to reshape it. This is called free-form deformation (FFD).'|t }}</p>
+              <svg role="img" aria-label="{{ 'Moving a grid point changes the shape inside the grid.'|t }}" width="210" height="80" viewBox="0 0 210 80" class="anatomy-block">
+                <g fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M5 5H75V75H5Z M5 40H75 M40 5V75 M135 5H205V75H135Z M135 40L188 29L205 40 M170 5L188 29L170 75"/>
+                  <path d="M91 40H119 M110 31L119 40L110 49" stroke-width="3"/>
+                </g>
+                <g fill="#005ea2" fill-opacity=".15" stroke="#005ea2" stroke-width="2">
+                  <circle cx="40" cy="40" r="24"/>
+                  <path d="M146 40Q148 14 188 13Q207 17 196 42Q178 71 156 63Q146 59 146 40Z"/>
+                </g>
+                <g fill="#005ea2"><circle cx="40" cy="40" r="5"/><circle cx="188" cy="29" r="5"/></g>
+              </svg>
+              <button data-part="lung-use-ffd" class="anatomy-button anatomy-button--outline" type="button">{{ 'Edit upper airway'|t }}</button>
+              <button data-part="lung-back-model" class="anatomy-button anatomy-button--unstyled" type="button">{{ 'Back to model options'|t }}</button>
+            </div>
+          </div>
+
+          <div
+            data-part="lung-panel-lower"
+            role="tabpanel"
+            data-aria-labelledby="lung-tab-lower"
+            hidden
+          >
+            <div data-part="lung-lower-options">
+              <button type="button" class="anatomy-button anatomy-button--unstyled" data-part="lung-back-upper">
+                {{ 'Back to upper airway'|t }}
+              </button>
+              {% if generation_enabled %}
+                <p class="anatomy-hint">{{ 'Use example measurements. Choosing Preview or Download sends the height and weight through this site to the configured service. Reviewing the values sends nothing.'|t }}</p>
+                <fieldset>
+                  <legend>{{ 'Height'|t }}</legend>
+                  <p class="anatomy-hint" data-part="lung-height-help">{{ 'Select the unit first. For 5 feet 6 inches, choose Feet and enter 5.5.'|t }}</p>
+                  <div class="anatomy-row anatomy-pair">
+                    <div>
+                      <input
+                        class="anatomy-input"
+                        aria-label="{{ 'Height'|t }}" data-aria-describedby="lung-height-help"
+                        data-part="lung-height"
+                        autocomplete="off"
+                        type="number"
+                        min="0.5"
+                        step="any"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <div>
+                        <input
+                          data-part="lung-meter"
+                          type="radio"
+                          data-unit="height-unit"
+                          value="m"
+                        />
+                        <label data-for="lung-meter">{{ 'Meters'|t }}</label>
+                      </div>
+                      <div>
+                        <input
+                          data-part="lung-feet"
+                          type="radio"
+                          data-unit="height-unit"
+                          value="ft"
+                          checked
+                        />
+                        <label data-for="lung-feet">{{ 'Feet'|t }}</label>
+                      </div>
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset>
+                  <legend>{{ 'Weight'|t }}</legend>
+                  <p class="anatomy-hint" data-part="lung-weight-help">{{ 'Choose Pounds or Kilograms and enter the weight in that unit.'|t }}</p>
+                  <div class="anatomy-row anatomy-pair">
+                    <div>
+                      <input
+                        class="anatomy-input"
+                        aria-label="{{ 'Weight'|t }}" data-aria-describedby="lung-weight-help"
+                        data-part="lung-weight"
+                        autocomplete="off"
+                        type="number"
+                        min="1"
+                        step="any"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <div>
+                        <input
+                          data-part="lung-kg"
+                          type="radio"
+                          data-unit="weight-unit"
+                          value="kg"
+                        />
+                        <label data-for="lung-kg">{{ 'Kilograms'|t }}</label>
+                      </div>
+                      <div>
+                        <input
+                          data-part="lung-pound"
+                          type="radio"
+                          data-unit="weight-unit"
+                          value="lb"
+                          checked
+                        />
+                        <label data-for="lung-pound">{{ 'Pounds'|t }}</label>
+                      </div>
+                    </div>
+                  </div>
+                </fieldset>
+              {% else %}
+                <p data-part="lung-generation-notice" tabindex="-1" class="anatomy-hint">{{ 'Review your choices here. You can return to the editor to change the shape. Edits last until you leave this page.'|t }}</p>
+              {% endif %}
+
+              <fieldset>
+                <legend>{{ 'Selected model options'|t }}</legend>
+                <dl>
+                  <dt>{{ 'Upper airway'|t }}</dt>
+                  <dd data-part="lung-selected-upper">{{ 'Choose an upper airway'|t }}</dd>
+                  <dt>{{ 'Base model'|t }}</dt>
+                  <dd data-part="lung-selected-base">{{ 'Male Closed Mouth'|t }}</dd>
+                  <dt>{{ 'Race'|t }}</dt>
+                  <dd data-part="lung-selected-race">
+                    <span class="anatomy-block">{{ 'African'|t }} 0%</span>
+                    <span class="anatomy-block">{{ 'East Asian'|t }} 0%</span>
+                    <span class="anatomy-block">{{ 'European'|t }} 0%</span>
+                    <span class="anatomy-block">{{ 'South Asian'|t }} 0%</span>
+                  </dd>
+                  <dt>{{ 'Age'|t }}</dt>
+                  <dd data-part="lung-selected-age">20</dd>
+                </dl>
+              </fieldset>
+
+              {% if generation_enabled %}
+                <div
+                  data-part="lung-form"
+                  role="group"
+                  aria-label="{{ 'Lower airway generation'|t }}"
+                >
+                  <button data-part="lung-accept" class="anatomy-button" type="button">
+                    {{ 'Review download options'|t }}
+                  </button>
+                </div>
+              {% endif %}
+            </div>
+
+              {% if generation_enabled %}
+              <div data-part="lung-lower-results" hidden>
+                <h3 data-part="lung-review" tabindex="-1">{{ 'Review your model'|t }}</h3>
+                <p data-part="lung-measurements"></p>
+                <p>{{ 'Only height and weight go to the lower airway generator. Face settings stay in this browser and affect the preview only.'|t }}</p>
+                <p data-part="lung-contents"></p>
+                <p data-part="lung-mesh-summary" role="status"></p>
+                <p class="anatomy-hint">{{ 'Triangle counts describe surface detail. They cannot establish anatomical accuracy or suitability for 3D printing.'|t }}</p>
+                <button data-part="lung-save-surface" class="anatomy-button" type="button">
+                  {{ 'Download STL'|t }}
+                </button>
+
+                <p>{{ 'Preview both airways together before downloading.'|t }}</p>
+                <button data-part="lung-view-surface" class="anatomy-button" type="button">
+                  {{ 'Preview both airways'|t }}
+                </button>
+
+                <button
+                  data-part="lung-lower-results-back"
+                  class="anatomy-button anatomy-button--outline"
+                  type="button"
+                >
+                  {{ 'Back to height and weight'|t }}
+                </button>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div data-part="lung-ffd-page" hidden>
+    <button data-part="lung-ffd-back" class="anatomy-button anatomy-button--outline" type="button">
+      {{ 'Back to upper airway options'|t }}
+    </button>
+    <div class="lung-ffd-header">
+      <h2>{{ 'Edit upper airway'|t }}</h2>
+      <p>
+        {{ 'Choose a part, then select points in the list or hold Shift while clicking points in the viewer. Enter new coordinates and choose Move points. Apply your changes to continue to height and weight.'|t }}
+      </p>
+      <div class="anatomy-row anatomy-panels">
+        <div class="lung-stage">
+          <div
+            data-part="lung-ffd-mrz"
+            role="img"
+            aria-label="{{ 'Upper airway deformation viewer'|t }}"
+            class="lung-ffd-viewer lung-viewport"
+          ></div>
+          {{ _self.camera(true) }}
+          <p class="anatomy-hint">{{ 'View controls affect the display only. All six parts are included when you apply changes.'|t }}</p>
+        </div>
+        <div class="lung-ffd-controls">
+          <h2>{{ 'Deformation controls'|t }}</h2>
+          <p data-part="lung-editor-resolution" class="anatomy-hint"></p>
+          <label class="anatomy-label" data-for="lung-ffd-model">{{ 'Airway part'|t }}</label>
+          <p class="anatomy-hint" data-part="lung-part-help">{{ 'Choose the part to reshape. Show it alone to see its edges more clearly.'|t }}</p>
+          <select data-part="lung-ffd-model" data-aria-describedby="lung-part-help" class="anatomy-select">
+            <option>{{ '1 Left Nasal'|t }}</option>
+            <option>{{ '2 Right Nasal'|t }}</option>
+            <option>{{ '3 Pharynx'|t }}</option>
+            <option>{{ '4 Oral Cavity'|t }}</option>
+            <option>{{ '5 Larynx'|t }}</option>
+            <option>{{ '6 Trachea'|t }}</option>
+          </select>
+          <div class="anatomy-checkbox">
+            <input data-part="lung-ffd-isolate" type="checkbox" />
+            <label data-for="lung-ffd-isolate">{{ 'Show only the selected part'|t }}</label>
+          </div>
+          <div class="anatomy-checkbox">
+            <input data-part="lung-ffd-wireframe" type="checkbox" checked />
+            <label data-for="lung-ffd-wireframe">{{ 'Show triangle edges'|t }}</label>
+          </div>
+          <div class="anatomy-checkbox">
+            <input data-part="lung-ffd-face" type="checkbox" checked />
+            <label data-for="lung-ffd-face">{{ 'Show face'|t }}</label>
+          </div>
+          <div class="anatomy-checkbox">
+            <input data-part="lung-ffd-transform" type="checkbox" checked />
+            <label data-for="lung-ffd-transform">{{ 'Show transform controls'|t }}</label>
+          </div>
+          <label class="anatomy-label" data-for="lung-ffd-divisions">{{ 'Grid divisions per side'|t }}</label>
+          <p class="anatomy-hint" data-part="lung-grid-help">{{ 'More divisions give you more points for smaller, local changes.'|t }}</p>
+          <select data-part="lung-ffd-divisions" data-aria-describedby="lung-grid-help" class="anatomy-select">
+            <option>1</option>
+            <option>2</option>
+            <option>3</option>
+            <option>4</option>
+          </select>
+          <label class="anatomy-label" data-for="lung-ffd-transparency">{{ 'Face transparency'|t }}</label>
+          <input
+            data-part="lung-ffd-transparency"
+            data-aria-describedby="lung-face-help"
+            class="anatomy-range"
+            type="range"
+            min="1"
+            max="50"
+            value="50"
+          />
+          <p class="anatomy-hint" data-part="lung-face-help">{{ 'To adjust transparency, show the face and turn off Show only the selected part.'|t }}</p>
+          <label class="anatomy-label" data-for="lung-points">{{ 'Control points'|t }}</label>
+          <p class="anatomy-hint" data-part="lung-point-help">{{ 'Select a point with the arrow keys. Hold Shift and use the arrows to select a range.'|t }}</p>
+          <select multiple size="4" class="anatomy-select" data-part="lung-points" data-aria-describedby="lung-point-help"></select>
+          <fieldset>
+            <legend>{{ 'Move selected points'|t }}</legend>
+            <p class="anatomy-hint" data-part="lung-position-help">{{ 'Select a point to enable these fields. Change a coordinate, then choose Move points. Use Undo edit to reverse the move.'|t }}</p>
+            <label class="anatomy-label" data-for="lung-x">{{ 'X position'|t }}</label
+            ><input data-part="lung-x" data-aria-describedby="lung-position-help" class="anatomy-input" type="number" step="any" /><label
+              class="anatomy-label"
+              data-for="lung-y"
+              >{{ 'Y position'|t }}</label
+            ><input data-part="lung-y" data-aria-describedby="lung-position-help" class="anatomy-input" type="number" step="any" /><label
+              class="anatomy-label"
+              data-for="lung-z"
+              >{{ 'Z position'|t }}</label
+            ><input data-part="lung-z" data-aria-describedby="lung-position-help" class="anatomy-input" type="number" step="any" /><button
+              type="button"
+              class="anatomy-button"
+              data-part="lung-move"
+            >
+              {{ 'Move points'|t }}
+            </button>
+          </fieldset>
+          <div class="lung-camera">
+            <button type="button" class="anatomy-button anatomy-button--outline" data-part="lung-undo" disabled>{{ 'Undo edit'|t }}</button>
+            <button type="button" class="anatomy-button anatomy-button--outline" data-part="lung-redo" disabled>{{ 'Redo edit'|t }}</button>
+          </div>
+          <p class="anatomy-hint">{{ 'Undo up to 20 moves on this part. Changing the part, grid or resolution starts a new edit history.'|t }}</p>
+          <button data-part="lung-ffd-accept" class="anatomy-button" type="button">
+            {{ generation_enabled ? 'Apply and continue to lower airway'|t : 'Apply and review model'|t }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

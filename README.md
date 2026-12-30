@@ -40,6 +40,15 @@ access and verification. When 3D Models for ArcGIS is enabled, open
 **Help → 3D Models for ArcGIS** (`/admin/help/models_3d_arcgis`) for
 placement in an approved scene. The instructions below also work without Help.
 
+## Guided anatomy scenes
+
+[3D Anatomy](modules/models_3d_anatomy/README.md) adds a site-builder workflow
+for reviewed respiratory inventories. It uses [3D Model Scenes](modules/models_3d_scene/README.md)
+and [Upload Guard](https://www.drupal.org/project/upload_guard). Visitors can
+inspect and reshape parts without contacting a service. Optional
+[3D Model Generation](modules/models_3d_generation/README.md) adds controlled
+service requests and STL export. Both submodules are off by default.
+
 ## Install
 
 Enable [3D Models](https://www.drupal.org/project/models_3d) with core File

@@ -10,6 +10,9 @@
  */
 #[\Drupal\Core\Hook\Attribute\LegacyRequirementsHook]
 function models_3d_scene_requirements($phase): array {
+  if ($phase === 'runtime') {
+    return models_3d_scene_runtime_requirements();
+  }
   $result = [];
   if (!class_exists(ZipArchive::class)) {
     $result['models_3d_scene_zip'] = [
