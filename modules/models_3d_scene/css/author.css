@@ -1,0 +1,18 @@
+/* Stack the revision controls when the administration sidebar collapses. */
+@media (max-width: 40rem) {
+  .models-3d-author .vertical-tabs__menu,
+  .models-3d-author .vertical-tabs .vertical-tabs__items {
+    float: none;
+    box-sizing: border-box;
+    width: auto;
+    max-width: 100%;
+    margin-inline: 0;
+  }
+  .models-3d-author .vertical-tabs__menu-item {
+    margin-inline: 0;
+  }
+  .models-3d-author details {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}

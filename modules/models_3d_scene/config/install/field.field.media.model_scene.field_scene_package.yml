@@ -1,0 +1,26 @@
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.media.field_scene_package
+    - media.type.model_scene
+  module:
+    - file
+id: media.model_scene.field_scene_package
+field_name: field_scene_package
+entity_type: media
+bundle: model_scene
+label: 'Scene package'
+description: 'The private package contains all parts and the saved view settings.'
+required: true
+translatable: false
+default_value: {}
+default_value_callback: ''
+settings:
+  handler: 'default:file'
+  handler_settings: {}
+  file_directory: 'models-3d-scenes'
+  file_extensions: 'zip'
+  max_filesize: '64 MB'
+  description_field: true
+field_type: file

@@ -34,8 +34,8 @@
     'Reset view': 'Réinitialiser la vue',
     'Model ready. Reduced motion is on. Use the buttons to change the view in steps.':
       'Modèle prêt. Les mouvements réduits sont activés. Utilisez les boutons pour modifier la vue par paliers.',
-    'Model ready. Use the buttons to change the view.':
-      'Modèle prêt. Utilisez les boutons pour modifier la vue.',
+    'Model ready. Drag to rotate, hold Shift and drag to pan, or use the buttons.':
+      'Modèle prêt. Faites glisser pour pivoter, maintenez Maj pour déplacer la vue ou utilisez les boutons.',
   };
 
   const Drupal = {

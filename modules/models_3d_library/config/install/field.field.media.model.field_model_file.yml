@@ -1,0 +1,26 @@
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.media.field_model_file
+    - media.type.model
+  module:
+    - file
+id: media.model.field_model_file
+field_name: field_model_file
+entity_type: media
+bundle: model
+label: 'Model file'
+description: 'Choose a public STL, triangular OBJ or self-contained GLB or glTF 2.0 file. Anyone with the file link can download it, even if the model is unpublished. Replacing it updates every page that uses this item.'
+required: true
+translatable: true
+default_value: {}
+default_value_callback: ''
+settings:
+  handler: 'default:file'
+  handler_settings: {}
+  file_directory: 'models/[date:custom:Y]-[date:custom:m]'
+  file_extensions: 'stl obj glb gltf'
+  max_filesize: '128 MB'
+  description_field: true
+field_type: file

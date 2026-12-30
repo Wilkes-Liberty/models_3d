@@ -59,3 +59,17 @@
     width: 100%;
   }
 }
+
+.models-3d__controls :is(canvas, model-viewer) {
+  touch-action: none;
+  cursor: grab;
+}
+
+.models-3d__controls :is(canvas, model-viewer):active {
+  cursor: grabbing;
+}
+
+.models-3d__controls :is(canvas, model-viewer):focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: -3px;
+}

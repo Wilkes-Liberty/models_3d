@@ -1,0 +1,8 @@
+name: 3D Models Library
+description: Adds a reusable 3D model Media type for public files, with model validation and a local viewer.
+type: module
+package: Media
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - drupal:media_library
+  - models_3d:models_3d

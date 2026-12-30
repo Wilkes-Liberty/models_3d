@@ -1,0 +1,11 @@
+media.source.models_3d_scene:
+  type: media.source.file
+  label: '3D scene package'
+
+block.settings.models_3d_scene:
+  type: block_settings
+  label: '3D scene from Media'
+  mapping:
+    media_uuid:
+      type: uuid
+      label: 'Scene UUID'

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\models_3d\Kernel;
 
+use Drupal\Core\Entity\EntityReferenceSelection\SelectionInterface;
+use Drupal\Core\Form\FormState;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\StreamWrapper\PrivateStream;
 use Drupal\Core\StreamWrapper\StreamWrapperInterface;
@@ -117,6 +119,26 @@ final class DisplayAccessTest extends KernelTestBase {
     $reader->save();
     $this->container->get('current_user')->setAccount($reader);
 
+    // Existing File source Media can be reused without changing its bundle.
+    $selection = $this->container->get('plugin.manager.entity_reference_selection')
+      ->getInstance(['target_type' => 'media', 'handler' => 'models_3d:media']);
+    $this->assertInstanceOf(SelectionInterface::class, $selection);
+    $this->assertSame('Published model · OBJ', $selection->getReferenceableEntities('Published')['model'][$media->id()]);
+    $scene = $this->container->get('plugin.manager.entity_reference_selection')
+      ->getInstance([
+        'target_type' => 'media',
+        'handler' => 'models_3d:media',
+        'formats' => ['glb', 'gltf'],
+      ]);
+    $this->assertInstanceOf(SelectionInterface::class, $scene);
+    $this->assertSame([], $scene->getReferenceableEntities('Published'));
+    $this->assertSame([], $scene->validateReferenceableEntities([$media->id()]));
+    $block = $this->container->get('plugin.manager.block')->createInstance('models_3d_viewer', []);
+    $form_state = (new FormState())->setValues(['model' => $media->id(), 'alternative' => '']);
+    $block->blockValidate([], $form_state);
+    $this->assertSame([], $form_state->getErrors());
+    $this->assertEquals($public->id(), $media->get($source)->first()->get('target_id')->getValue());
+
     $settings = [
       'media_uuid' => $media->uuid(),
       'alternative' => 'Placement alternative.',
@@ -159,8 +181,23 @@ final class DisplayAccessTest extends KernelTestBase {
       'roles' => ['model_reader', 'model_deny_download'],
     ]);
     $denied->save();
+    $this->container->get('current_user')->setAccount($denied);
+    $this->assertSame(0, $selection->countReferenceableEntities('Published'));
+    $this->assertSame([], $selection->getReferenceableEntities('Published'));
+    $this->assertSame([], $selection->validateReferenceableEntities([$media->id()]));
     $this->assertFalse($this->container->get('plugin.manager.block')
       ->createInstance('models_3d_viewer', $settings)->access($denied));
+    $this->container->get('current_user')->setAccount($reader);
+    $media->get($source)->first()->set('description', '');
+    $media->save();
+    $block->blockValidate([], $form_state);
+    $this->assertArrayHasKey('alternative', $form_state->getErrors());
+    $form_state->clearErrors();
+    $form_state->setValue('alternative', 'A triangle.');
+    file_put_contents($replacement->getFileUri(), "f 1 2 3\n");
+    $block->blockValidate([], $form_state);
+    $this->assertArrayHasKey('model', $form_state->getErrors());
+    $form_state->clearErrors();
     $this->container->get('current_user')->setAccount(new AnonymousUserSession());
     $this->assertFalse($this->container->get('plugin.manager.block')
       ->createInstance('models_3d_viewer', $settings)->access(new AnonymousUserSession()));

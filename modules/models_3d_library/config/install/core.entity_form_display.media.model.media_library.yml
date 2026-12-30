@@ -1,0 +1,33 @@
+langcode: en
+status: true
+dependencies:
+  config:
+    - core.entity_form_mode.media.media_library
+    - field.field.media.model.field_model_file
+    - media.type.model
+  module:
+    - models_3d
+id: media.model.media_library
+targetEntityType: media
+bundle: model
+mode: media_library
+content:
+  name:
+    type: string_textfield
+    weight: 0
+    region: content
+    settings:
+      size: 60
+      placeholder: ''
+    third_party_settings: {}
+  field_model_file:
+    type: models_3d_upload
+    weight: 1
+    region: content
+    settings:
+      progress_indicator: throbber
+    third_party_settings: {}
+hidden:
+  status: true
+  created: true
+  uid: true

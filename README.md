@@ -4,6 +4,22 @@ Display local STL, OBJ, GLB and glTF files in Drupal File fields or place
 published Media in Layout Builder. The default surface viewer uses Three.js.
 Descriptions and downloads work without JavaScript or WebGL.
 
+## Choose what to create
+
+- Use **3D model** for a single public file. Enable the optional 3D Models Library
+  to get the Media type. Drag to rotate a surface, Shift-drag to pan and
+  pinch to zoom. Keyboard users can rotate with the arrow keys, pan with
+  Shift and the arrow keys, zoom with + and −, and reset with Home.
+- Use **3D scene** to assemble OBJ or STL parts, add views and annotations,
+  and reuse the result. The optional [scene editor](modules/models_3d_scene/README.md)
+  preserves the original ZIP, reports missing material and texture paths
+  and lets you try different angles in a live preview. Compare changes
+  before replacing a scene. This workflow requires a configured
+  [Upload Guard](https://www.drupal.org/project/upload_guard) scanner.
+- Use [Visualizations](https://www.drupal.org/project/visualizations) when
+  you also need a catalog of approved providers. Both Media types work
+  independently of that catalog.
+
 ## Site builder walkthrough
 
 With core Help enabled, open **Help → 3D Models** (`/admin/help/models_3d`)
@@ -69,7 +85,62 @@ The standalone preview has no dependency on the [ArcGIS](https://www.drupal.org/
 | GLB or glTF + missing model-viewer | Description and download only |
 | GLB or glTF + [ArcGIS](https://www.drupal.org/project/arcgis) scene | Optional placement in an approved scene |
 
-## Configure a model
+## Add a reusable model
+
+For a new collection of **public files**, enable **3D Models Library**
+(`models_3d_library`) on the Extend page. This optional module enables core
+Media Library and adds the **3D model** Media type (`model`). Its source
+field, `field_model_file`, accepts a single file. New revisions are enabled.
+You can keep using other Media types and File fields. No role changes are
+made. Review permissions for creating, editing, viewing and selecting Media
+and for changing page layouts.
+
+**Check storage first.** This setup uses public storage. Anyone who knows a
+public file URL can download it even after you unpublish the Media item.
+For restricted files, configure a dedicated type with private storage and
+check who can download the file before uploading it. If you already use the
+`model` type or `field_model_file` storage, follow the existing site setup
+below. Drupal checks for configuration conflicts during installation.
+
+### Create once and place on several pages
+
+1. Open **Content → Media → Add media → 3D model**. Give the model a name
+   other editors can find. Upload a file and describe its shape, scale and
+   important details in **Text alternative**. Save and publish it through
+   your normal review process.
+2. On a page, open **Layout → Add block → Media → 3D model from Media**.
+   Search by name. Suggestions show the file format. If you can create
+   models, **Add a 3D model** opens a new tab so you can keep your layout
+   open. Return to the first tab and search for the published item.
+3. Leave **Text alternative** blank to use the description saved with the
+   model. Enter a different explanation when the page needs more context.
+   If the model has no description, you must enter one here.
+4. Choose when to load the viewer, add the block and save the layout.
+   Check the saved page and select **View in 3D**. Repeat the placement on
+   another page using the same Media item.
+5. Edit the model under **Content → Media** to replace the file. A published
+   replacement updates every placement. Check the pages for any descriptions
+   that now need revision. To change only one page, create a separate Media
+   item and select it on that page.
+
+You can also add a Media reference field to a content type, limit it to
+**3D model**, choose the **Media library** widget on Manage form display and
+use **Rendered entity** with the default view mode on Manage display.
+
+### Reuse existing Media
+
+Search for the existing published Media item before uploading another file.
+A compatible File source with one accessible model can be used directly.
+The block records its UUID and checks the file before accepting the placement.
+It leaves the Media type, file, revisions and permissions intact. A standalone
+file on a node can use the formatter directly. It does not become a Media
+item automatically.
+
+Removing the optional setup module leaves the Media type and existing items
+in place. Keep the main module enabled for its widget, viewer and blocks.
+Review references and revisions before deleting any Media or file.
+
+### Configure an existing site manually
 
 1. Under Structure → Media types, add a type with the File source.
 2. Edit the source field. Allow stl, obj, glb and gltf, keep a single value and enable
@@ -79,7 +150,7 @@ The standalone preview has no dependency on the [ArcGIS](https://www.drupal.org/
 4. Add Media, upload a model and describe its shape, scale and significant
    features. Follow the site's editorial review process.
 5. In Layout Builder place **Media → 3D model from Media**. Select the
-   published item, supply a text alternative for this placement and choose
+   published item, review the text alternative for this placement and choose
    when to load the file. Loading on request is the default.
 
 The formatter also works on ordinary file fields. Use it on dedicated model
@@ -92,7 +163,7 @@ A public file remains public even if its Media is unpublished.
 ### Configure the optional Tour
 
 The **Publish a 3D model** tour targets the add form for the sample Media
-type `model`. If your Media type has another machine name, set
+type `model` provided by 3D Models Library. If your Media type has another machine name, set
 `routes.0.route_params.media_type` in `tour.tour.models_3d_setup` to that
 name in your site configuration. Both tips target the **3D model upload**
 widget. Check that they appear on the model form and stay off unrelated

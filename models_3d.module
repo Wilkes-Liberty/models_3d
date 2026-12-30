@@ -5,8 +5,11 @@
  * Integrates model placements with the optional visualization catalog.
  */
 
+use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Url;
+use Drupal\media\Entity\MediaType;
+use Drupal\media_library\MediaLibraryState;
 
 /**
  * Implements hook_help().
@@ -130,4 +133,33 @@ function models_3d_asset(string $file_name): ?string {
   $path = \Drupal::service('extension.list.module')->getPath('models_3d') . '/js/vendor/' . $file_name;
   $file = \Drupal::root() . '/' . $path;
   return is_readable($file) && filesize($file) ? $path : NULL;
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for Media Library uploads.
+ */
+function models_3d_form_media_library_add_form_upload_alter(array &$form, FormStateInterface $form_state): void {
+  $state = $form_state->get('media_library_state');
+  if (!$state instanceof MediaLibraryState || !isset($form['container']['upload'])) {
+    return;
+  }
+  $type = MediaType::load($state->getSelectedTypeId());
+  $field = $type?->getSource()->getConfiguration()['source_field'] ?? NULL;
+  if (!$type || !$field) {
+    return;
+  }
+  // The picker uploads before the Media edit widget is built. Respect the
+  // site's widget choice, including bundles created before the library.
+  $display = \Drupal::service('entity_display.repository')
+    ->getFormDisplay('media', $type->id());
+  if (($display->getComponent($field)['type'] ?? NULL) === 'models_3d_upload') {
+    $form['container']['upload']['#upload_validators']['ModelMesh'] = [];
+    $form['container']['upload']['#title'] = t('Add a 3D model');
+    $source = $type->getSource()->getSourceFieldDefinition($type);
+    $public = $source?->getFieldStorageDefinition()->getSetting('uri_scheme') === 'public';
+    $limits = ['@limits' => $form['container']['upload']['#description']];
+    $form['container']['upload']['#description'] = $public
+      ? t('Anyone with the file link can download this model, even if it is unpublished. @limits', $limits)
+      : t('Choose a complete, self-contained model. @limits', $limits);
+  }
 }

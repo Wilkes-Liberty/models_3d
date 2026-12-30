@@ -9,8 +9,7 @@ id: models_3d_setup
 label: 'Publish a 3D model'
 module: models_3d
 routes:
-  -
-    route_name: entity.media.add_form
+  - route_name: entity.media.add_form
     route_params:
       media_type: model
 tips:

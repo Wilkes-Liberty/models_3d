@@ -1,0 +1,21 @@
+scene:
+  js:
+    js/scene.js: {}
+  css:
+    component:
+      css/scene.css: {}
+  dependencies:
+    - core/drupal
+    - core/once
+    - models_3d/model_bytes
+author:
+  css:
+    component:
+      css/author.css: {}
+  js:
+    js/author.js: {}
+  dependencies:
+    - core/jquery
+    - core/drupal.autocomplete
+    - core/drupal
+    - core/once

@@ -32,6 +32,8 @@ const required = [
   'babylon.js',
   'vtk.js',
   'model-viewer.js',
+  'decoders/LICENSE.txt',
+  'decoders/basis/NOTICE.txt',
   'decoders/draco/draco_decoder.js',
   'decoders/draco/draco_decoder.wasm',
   'decoders/draco/draco_wasm_wrapper.js',
@@ -99,11 +101,12 @@ function assertNotice() {
   const expected = [
     ['three', lockedVersion('three')],
     ['@babylonjs/core', lockedVersion('@babylonjs/core')],
+    ['@babylonjs/loaders', lockedVersion('@babylonjs/loaders')],
     ['@kitware/vtk.js', lockedVersion('@kitware/vtk.js')],
     ['@google/model-viewer', lockedVersion('@google/model-viewer')],
   ];
   for (const [name, version] of expected) {
-    if (!notice.includes(name) || !notice.includes(version)) {
+    if (!notice.includes(name + ' ' + version + ' ')) {
       throw new Error(
         'NOTICE.txt is missing the lockfile version for ' + name + ' ' + version,
       );
@@ -118,6 +121,29 @@ function assertNotice() {
     if (!notice.includes(file)) {
       throw new Error('NOTICE.txt is missing license file ' + file);
     }
+  }
+  for (const [folder, label] of [
+    ['draco', 'Draco glTF decoder'],
+    ['basis', 'Basis Universal transcoder'],
+  ]) {
+    const readme = readFileSync(
+      join(root, 'node_modules/three/examples/jsm/libs', folder, 'README.md'),
+      'utf8',
+    );
+    if (
+      !readme.includes('Apache License 2.0') ||
+      !notice.includes(label + ' (Apache-2.0) — decoders/LICENSE.txt')
+    ) {
+      throw new Error('Review the upstream license and notice for ' + label);
+    }
+  }
+  if (
+    !notice.includes('decoders/basis/NOTICE.txt') ||
+    !readFileSync(join(vendor, 'decoders/basis/NOTICE.txt')).equals(
+      readFileSync(join(root, 'licenses/BASIS-NOTICE.txt')),
+    )
+  ) {
+    throw new Error('The Basis Universal attribution notice is missing or changed.');
   }
   if (pkg.dependencies.three !== lockedVersion('three')) {
     throw new Error('package.json and package-lock.json disagree on three.');

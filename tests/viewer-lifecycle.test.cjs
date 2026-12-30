@@ -105,6 +105,9 @@ function viewerFixture() {
   const once = (key, elements) => Array.from(elements);
   once.remove = once;
   const observers = new Set();
+  const readBytes = Drupal.models3d.readBytes;
+  run('model-bytes.js', { Drupal });
+  Drupal.models3d.readBytes = readBytes;
   run('viewer.js', {
     customElements: { get: () => Element },
     ResizeObserver: function ResizeObserver(callback) {
@@ -208,6 +211,9 @@ test('reduced motion uses smaller steps and a distinct ready message', async () 
     models3dBlob: async () => 'blob:local',
     models3d: { readBytes: async () => new ArrayBuffer(8) },
   };
+  const readBytes = Drupal.models3d.readBytes;
+  run('model-bytes.js', { Drupal });
+  Drupal.models3d.readBytes = readBytes;
   vm.runInNewContext(script, {
     customElements: { get: () => Element },
     ResizeObserver: function ResizeObserver() {

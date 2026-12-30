@@ -10,6 +10,8 @@
     ],
     "suggest": {
         "drupal/field_guard": "Restrict source and file properties through Drupal field access on compatible sites.",
+        "drupal/upload_guard": "Scan every private part when using the optional 3D Model Scenes editor.",
+        "ext-zip": "Read and export 3D scene packages.",
         "drupal/arcgis": "Use approved web scenes for georeferenced models."
     },
     "require": {

@@ -1,0 +1,26 @@
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.field.media.model.field_model_file
+    - media.type.model
+  module:
+    - models_3d
+id: media.model.default
+targetEntityType: media
+bundle: model
+mode: default
+content:
+  field_model_file:
+    type: models_3d_viewer
+    label: hidden
+    settings:
+      renderer: three
+    third_party_settings: {}
+    weight: 0
+    region: content
+hidden:
+  created: true
+  thumbnail: true
+  uid: true
+  name: true

@@ -40,6 +40,15 @@ phpunit:
       tar -xzf /tmp/arcgis.tar.gz --strip-components=1 -C "$destination"
       test -f "$destination/arcgis.info.yml"
       mv tests/integration/SceneTest.php tests/src/Functional/
+      revision=d42a614953ff6ca8a5d3459e1c6d430372c14665
+      destination="$CI_PROJECT_DIR/$_WEB_ROOT/modules/contrib/upload_guard"
+      mkdir -p "$destination"
+      curl --fail --silent --show-error --location --retry 3 \
+        "https://git.drupalcode.org/project/upload_guard/-/archive/$revision/upload_guard-$revision.tar.gz" \
+        --output /tmp/upload_guard.tar.gz
+      tar -xzf /tmp/upload_guard.tar.gz --strip-components=1 -C "$destination"
+      test -f "$destination/upload_guard.info.yml"
+      mv tests/integration/SceneEditorTest.php tests/src/Functional/
 
 # Supply pinned sources to static analysis only. Keep the site independent
 # of optional providers and avoid executing provider installation scripts.
@@ -79,4 +88,14 @@ phpstan:
         mkdir "$types/hooks"
         curl -fsSL --retry 3 https://raw.githubusercontent.com/drupal/core/7891edaba1dc6b377d172854002d51ea2d3476e7/lib/Drupal/Core/Hook/Attribute/Hook.php -o "$types/hooks/Hook.php"
         printf '    - %s/hooks\n' "$types" >> phpstan.neon
+      fi
+      # Include the newer install API when checking the Drupal 10 fallback.
+      for api in Extension/InstallRequirementsInterface Extension/Requirement/RequirementSeverity Hook/Attribute/LegacyRequirementsHook; do
+        if test ! -f "$CI_PROJECT_DIR/$_WEB_ROOT/core/lib/Drupal/Core/$api.php"; then
+          mkdir -p "$types/scene/$(dirname "$api")"
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/drupal/core/898cfdbbe6cc58c108d9f90fd3c0e8c3cb70dcf5/lib/Drupal/Core/$api.php" -o "$types/scene/$api.php"
+        fi
+      done
+      if test -d "$types/scene"; then
+        printf '    - %s/scene\n' "$types" >> phpstan.neon
       fi
