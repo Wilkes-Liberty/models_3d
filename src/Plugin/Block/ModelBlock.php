@@ -168,7 +168,9 @@ class ModelBlock extends BlockBase implements ContainerFactoryPluginInterface {
       $form_state->setErrorByName($key, $violations[0]->getMessage());
       return;
     }
-    $description = $model['field']->first()->get('description')->getValue();
+    /** @var \Drupal\Core\Field\FieldItemInterface $item */
+    $item = $model['field']->first();
+    $description = $item->get('description')->getValue();
     if (trim((string) $form_state->getValue('alternative')) === '' && trim((string) $description) === '') {
       $form_state->setErrorByName(implode('][', $form['alternative']['#parents'] ?? ['alternative']), $this->t('This model has no text alternative. Describe its shape, scale and important features for this page.'));
     }

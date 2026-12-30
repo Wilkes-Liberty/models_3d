@@ -32,7 +32,7 @@ final class Delivery extends ControllerBase {
       }
       $revision = $storage->getLatestRevisionId($record['mid']);
       $media = $revision ? $storage->loadRevision($revision) : NULL;
-      if (!$media || !$media->access('update') || !$media->get(Packages::FIELD)->access('edit')
+      if (!$media instanceof MediaInterface || !$media->access('update') || !$media->get(Packages::FIELD)->access('edit')
         || !$media->get(Packages::FIELD)->access('view') || $media->getRevisionId() != $record['revision']) {
         throw new NotFoundHttpException();
       }

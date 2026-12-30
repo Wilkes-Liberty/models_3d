@@ -287,6 +287,7 @@ final class Packages {
     if ($media->bundle() !== 'model_scene' || !$media->hasField(self::FIELD)) {
       return NULL;
     }
+    /** @var \Drupal\file\FileInterface|null $file */
     $file = $media->get(self::FIELD)->entity;
     $record = $file ? \Drupal::keyValue('models_3d_scene')->get($file->uuid()) : NULL;
     return $record && $record['uuid'] === $media->uuid() && $record['fid'] == $file->id() ? $record : NULL;

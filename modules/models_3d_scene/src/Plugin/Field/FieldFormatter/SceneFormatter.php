@@ -57,7 +57,9 @@ final class SceneFormatter extends FormatterBase {
     if ($items->getName() === Packages::FIELD && $media instanceof MediaInterface
       && $media->isDefaultRevision() && ModelMedia::inspect($media, $this->account, ['zip'])['access']->isAllowed()
       && ($record = Packages::record($media))) {
-      $build[0]['description'] = ['#plain_text' => $items->first()->get('description')->getValue()];
+      /** @var \Drupal\Core\Field\FieldItemInterface $item */
+      $item = $items->first();
+      $build[0]['description'] = ['#plain_text' => $item->get('description')->getValue()];
       $build[0]['viewer'] = Delivery::viewer($media, $record);
     }
     return $build;
