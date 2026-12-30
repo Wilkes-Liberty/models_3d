@@ -6,6 +6,10 @@ The surface viewers support drag, pan, pinch and keyboard navigation. The
 optional [scene editor](modules/models_3d_scene/README.md) combines OBJ and
 STL parts in a reusable Media item. Editors can label and position parts,
 save views, annotate the scene and export it with its text alternative.
+A live preview lets editors compare changes, try suggested views and
+review missing resources. Editors can keep an unchanged source ZIP and
+export the current geometry and scene settings separately. A replacement
+report identifies changed parts and annotations that need attention.
 
 Rebuild local viewer assets and clear Drupal caches. Existing single-file
 models keep their current storage and permissions. Enable the scene editor

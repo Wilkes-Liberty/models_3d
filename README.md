@@ -12,7 +12,9 @@ Descriptions and downloads work without JavaScript or WebGL.
   Shift and the arrow keys, zoom with + and −, and reset with Home.
 - Use **3D scene** to assemble OBJ or STL parts, add views and annotations,
   and reuse the result. The optional [scene editor](modules/models_3d_scene/README.md)
-  stores each version as a private ZIP and requires a configured
+  preserves the original ZIP, reports missing material and texture paths
+  and lets you try different angles in a live preview. Compare changes
+  before replacing a scene. This workflow requires a configured
   [Upload Guard](https://www.drupal.org/project/upload_guard) scanner.
 - Use [Visualizations](https://www.drupal.org/project/visualizations) when
   you also need a catalog of approved providers. Both Media types work

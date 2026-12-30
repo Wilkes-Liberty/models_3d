@@ -2,6 +2,10 @@
  * @file
  * Bounds model transfers for standalone viewers and scene placements.
  */
+/**
+ * @param {object} Drupal
+ *   Drupal behavior and model navigation API.
+ */
 ((Drupal) => {
   Drupal.models3d = Drupal.models3d || {};
   Drupal.models3d.readBytes = async (url, limit, signal) => {
@@ -38,7 +42,7 @@
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   // All camera operations share one view, including touch, buttons and presets.
-  Drupal.models3d.navigate = function (canvas, move, pick, signal) {
+  Drupal.models3d.navigate = function navigate(canvas, move, pick, signal) {
     const pointers = new Map();
     let start;
     let dragged = false;
@@ -88,8 +92,10 @@
       const dx = (e.clientX - previous.clientX) / size;
       const dy = (e.clientY - previous.clientY) / size;
       pointers.set(e.pointerId, e);
+      // Of the three standard mouse buttons, either middle or right pans.
+      const panButton = e.buttons % 8 >= 2;
       move(
-        e.shiftKey || e.buttons & 6
+        e.shiftKey || panButton
           ? { pan: [dx * 2, dy * 2] }
           : { x: dy * 4, y: dx * 4 },
       );

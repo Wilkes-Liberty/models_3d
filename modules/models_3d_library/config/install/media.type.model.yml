@@ -1,6 +1,6 @@
 langcode: en
 status: true
-dependencies: {  }
+dependencies: {}
 id: model
 label: '3D model'
 description: 'Upload a public 3D file once and reuse it on multiple pages.'
@@ -9,4 +9,4 @@ queue_thumbnail_downloads: false
 new_revision: true
 source_configuration:
   source_field: field_model_file
-field_map: {  }
+field_map: {}

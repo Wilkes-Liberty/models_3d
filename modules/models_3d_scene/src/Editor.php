@@ -82,8 +82,19 @@ final class Editor {
       '#type' => 'file',
       '#title' => t('Scene ZIP'),
       '#attributes' => ['accept' => '.zip'],
-      '#description' => t('Choose up to 95 OBJ or STL parts in a ZIP, with optional scene.json. The ZIP can contain up to 96 entries including folders. The limits are @limit compressed and 96 MiB expanded. Include only files cleared for everyone who can view the scene. Hidden parts are still accessible.', ['@limit' => ByteSizeMarkup::create(max(0, $limit))]),
+      '#description' => t('Choose up to 95 OBJ or STL parts in a ZIP. You can include scene.json, MTL materials and PNG or JPEG textures. The viewer uses part colors. It keeps materials and images in the private original. The ZIP can contain up to 96 entries including folders. The limits are @limit compressed and 96 MiB expanded. Include only files cleared for everyone who can view the scene. Hidden parts are still accessible.', ['@limit' => ByteSizeMarkup::create(max(0, $limit))]),
     ];
+    foreach (Packages::profiles() as $profile) {
+      foreach ($profile['source_archives'] ?? [] as $source) {
+        $form['source']['originals'][] = [
+          '#markup' => t('<p>You can also choose the complete, verified @name ZIP (@count entries). Drupal preserves the original and displays @parts approved parts. Uploaded scripts never run.</p>', [
+            '@name' => $source['label'],
+            '@count' => $source['entries'],
+            '@parts' => count($source['files']),
+          ]),
+        ];
+      }
+    }
     $form['source']['scene_models'] = [
       '#type' => 'entity_autocomplete',
       '#title' => t('Or choose existing public 3D models'),
@@ -130,6 +141,25 @@ final class Editor {
       'summary' => ['#markup' => t('<strong>@count parts verified.</strong> Adjust the scene, then save it for reuse. Preview access lasts two hours.', ['@count' => count($record['files'])])],
       'viewer' => Delivery::viewer($media, $record, $token),
     ];
+    if (isset($record['original'])) {
+      $form['parts']['summary']['#markup'] = t('<strong>@parts parts verified.</strong> Drupal keeps the entire original ZIP. It contains @entries entries (@files files in total). Your scene settings are stored separately. Preview access lasts two hours.', [
+        '@parts' => count($record['files']),
+        '@entries' => $record['original']['entries'],
+        '@files' => $record['original']['members'],
+      ]);
+    }
+    if (isset($record['replacement'])) {
+      $form['parts']['changes'] = self::changes($record['replacement']);
+      $form['scene_replace'] = [
+        '#type' => 'checkbox',
+        '#title' => t('I reviewed the replacement and want to save the new scene settings and files.'),
+        '#required' => TRUE,
+        '#weight' => 0.3,
+      ];
+    }
+    if (isset($record['review'])) {
+      $form['parts']['inventory'] = self::inventory($record['review']);
+    }
     $form['scene_description'] = [
       '#type' => 'textarea',
       '#title' => t('Text alternative'),
@@ -141,6 +171,81 @@ final class Editor {
     $form['#validate'] ??= [];
     array_unshift($form['#validate'], [self::class, 'validate']);
     $form['actions']['submit']['#submit'][] = [self::class, 'finish'];
+  }
+
+  /**
+   * Shows all affected part names before replacing a saved assembly.
+   */
+  private static function changes(array $changes): array {
+    $build = [
+      '#type' => 'details',
+      '#title' => t('Compare with the saved scene'),
+      '#open' => TRUE,
+      '#weight' => -2,
+      'summary' => [
+        '#markup' => t('Saving replaces the scene in every placement. Your new settings come from this preview. Check the views, annotations and text alternative before saving. To keep the saved version, leave this form without saving.'),
+      ],
+    ];
+    foreach ([
+      'added' => t('New parts'),
+      'removed' => t('Parts missing from this version'),
+      'changed' => t('Parts with different geometry files'),
+      'notes' => t('Saved annotations missing from this version'),
+    ] as $key => $label) {
+      if ($changes[$key]) {
+        $build[$key] = [
+          '#theme' => 'item_list',
+          '#title' => $label,
+          '#items' => array_map(static fn($text) => ['#plain_text' => $text], $changes[$key]),
+        ];
+      }
+    }
+    if (!$changes['added'] && !$changes['removed'] && !$changes['changed']) {
+      $build['same'] = ['#markup' => t('<p>All geometry files match the saved version.</p>')];
+    }
+    return $build;
+  }
+
+  /**
+   * Explains unresolved local references without publishing source paths.
+   */
+  private static function inventory(array $review): array {
+    $incomplete = $review['empty'] || $review['missing_materials'] || $review['missing_textures'];
+    $build = [
+      '#type' => 'details',
+      '#title' => $incomplete ? t('Review missing or empty files') : t('Review supporting files'),
+      '#open' => (bool) $incomplete,
+      '#weight' => -1,
+      'summary' => [
+        '#markup' => t('Found @materials material files and @textures images. The viewer uses part colors. It does not load external files.', [
+          '@materials' => count($review['materials']),
+          '@textures' => count($review['textures']),
+        ]),
+      ],
+    ];
+    if ($incomplete) {
+      $build['guidance'] = [
+        '#markup' => t('<p>Check the paths below against the source. You can continue with the verified geometry or add the correct files to a copy of the ZIP and preview it again. A verified source profile requires a new review for any changed ZIP. Empty files cannot appear in the viewer.</p>'),
+      ];
+    }
+    $labels = [
+      'empty' => t('Empty files (@count)', ['@count' => count($review['empty'])]),
+      'missing_materials' => t('Missing material paths (@count)', ['@count' => count($review['missing_materials'])]),
+      'missing_textures' => t('Missing texture paths (@count)', ['@count' => count($review['missing_textures'])]),
+    ];
+    foreach ($labels as $key => $label) {
+      if ($review[$key]) {
+        $build[$key] = [
+          '#type' => 'details',
+          '#title' => $label,
+          'list' => [
+            '#theme' => 'item_list',
+            '#items' => array_map(static fn($path) => ['#plain_text' => $path], $review[$key]),
+          ],
+        ];
+      }
+    }
+    return $build;
   }
 
   /**
@@ -195,7 +300,19 @@ final class Editor {
     }
     try {
       $record = Packages::preview($upload?->getPathname(), $ids, $media);
+      if (!$media->isNew() && ($saved = Packages::record($media))) {
+        if (!$media->get(Packages::FIELD)->entity->access('download')) {
+          throw new \RuntimeException('Check access to the saved scene before replacing it.');
+        }
+        $record['replacement'] = Manifest::compare($saved, $record);
+      }
       self::remember($media, $record, $state);
+    }
+    catch (EntryLimitException $error) {
+      $state->setErrorByName('scene_zip', t('Could not preview the parts. This ZIP lists @count entries. The limit is @limit, including folders. Keep the original intact. Ask a site administrator to review the full package for a source profile.', [
+        '@count' => $error->entries,
+        '@limit' => $error->limit,
+      ]));
     }
     catch (\RuntimeException $error) {
       $state->setErrorByName('scene_zip', t('Could not preview the parts. @reason', ['@reason' => $error->getMessage()]));
@@ -207,7 +324,7 @@ final class Editor {
    */
   public static function refresh(array &$form, FormStateInterface $state): void {
     $input = $state->getUserInput();
-    unset($input['scene_models'], $input['scene_manifest'], $input['scene_review']);
+    unset($input['scene_replace'], $input['scene_models'], $input['scene_manifest'], $input['scene_review']);
     $state->setUserInput($input)->setRebuild();
   }
 
@@ -267,6 +384,9 @@ final class Editor {
       $form['parts']['viewer']['scene']['#attributes'] = $view['scene']['#attributes'];
       if (self::confirmFallback($record) && !$state->getValue('scene_fallback')) {
         $state->setErrorByName('scene_fallback', t('Confirm the change of interaction profile before saving.'));
+      }
+      if (isset($record['replacement']) && !$state->getValue('scene_replace')) {
+        $state->setErrorByName('scene_replace', t('Review the replacement before saving.'));
       }
       if (!$description) {
         $state->setErrorByName('scene_description', t('Describe the model before saving.'));

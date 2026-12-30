@@ -59,10 +59,13 @@
     if (!customElements.get('model-viewer')) {
       if (!modulePath) throw new Error('Missing local viewer');
       const decoders = settings.models3dDecoders || {};
-      self.ModelViewerElement = Object.assign(self.ModelViewerElement || {}, {
-        ...(decoders.draco ? { dracoDecoderLocation: decoders.draco } : {}),
-        ...(decoders.ktx2 ? { ktx2TranscoderLocation: decoders.ktx2 } : {}),
-      });
+      window.ModelViewerElement = Object.assign(
+        window.ModelViewerElement || {},
+        {
+          ...(decoders.draco ? { dracoDecoderLocation: decoders.draco } : {}),
+          ...(decoders.ktx2 ? { ktx2TranscoderLocation: decoders.ktx2 } : {}),
+        },
+      );
       await import(modulePath);
     }
     signal.throwIfAborted();
@@ -217,7 +220,7 @@
             status.textContent = message;
           }
         };
-        const zoom = (factor) => () => {
+        const zoomBy = (factor) => () => {
           view.zoom = Math.max(0.5, Math.min(2, view.zoom * factor));
           draw();
           const args = { '@percent': Math.round(view.zoom * 100) };
@@ -229,10 +232,10 @@
             announce(Drupal.t('Zoom @percent%.', args));
           }
         };
-        button(Drupal.t('Zoom in'), zoom(1.2));
-        button(Drupal.t('Zoom out'), zoom(1 / 1.2));
-        const pan = (step) => () => {
-          view.pan = Math.max(-0.75, Math.min(0.75, view.pan + step));
+        button(Drupal.t('Zoom in'), zoomBy(1.2));
+        button(Drupal.t('Zoom out'), zoomBy(1 / 1.2));
+        const panBy = (distance) => () => {
+          view.pan = Math.max(-0.75, Math.min(0.75, view.pan + distance));
           draw();
           if (view.pan === -0.75) {
             announce(Drupal.t('Left pan limit reached.'));
@@ -240,12 +243,14 @@
             announce(Drupal.t('Right pan limit reached.'));
           } else {
             announce(
-              step < 0 ? Drupal.t('Panned left.') : Drupal.t('Panned right.'),
+              distance < 0
+                ? Drupal.t('Panned left.')
+                : Drupal.t('Panned right.'),
             );
           }
         };
-        button(Drupal.t('Pan left'), pan(-0.15));
-        button(Drupal.t('Pan right'), pan(0.15));
+        button(Drupal.t('Pan left'), panBy(-0.15));
+        button(Drupal.t('Pan right'), panBy(0.15));
         const reset = () => {
           view.x = 0;
           view.y = 0;
@@ -257,8 +262,16 @@
         };
         button(Drupal.t('Reset view'), reset);
         canvas.tabIndex = 0;
-        canvas.setAttribute('aria-label', root.getAttribute('aria-label') || Drupal.t('3D model'));
-        canvas.setAttribute('aria-description', Drupal.t('Drag or use arrow keys to rotate. Hold Shift to pan. Use plus and minus to zoom and Home to reset.'));
+        canvas.setAttribute(
+          'aria-label',
+          root.getAttribute('aria-label') || Drupal.t('3D model'),
+        );
+        canvas.setAttribute(
+          'aria-description',
+          Drupal.t(
+            'Drag or use arrow keys to rotate. Hold Shift to pan. Use plus and minus to zoom and Home to reset.',
+          ),
+        );
         Drupal.models3d.navigate(
           canvas,
           ({ x = 0, y = 0, pan = [0, 0], zoom = 1, reset: home }) => {
@@ -266,7 +279,10 @@
             view.x += x;
             view.y += y;
             view.pan = Math.max(-0.75, Math.min(0.75, view.pan - pan[0]));
-            view.vertical = Math.max(-0.75, Math.min(0.75, view.vertical + pan[1]));
+            view.vertical = Math.max(
+              -0.75,
+              Math.min(0.75, view.vertical + pan[1]),
+            );
             view.zoom = Math.max(0.5, Math.min(2, view.zoom * zoom));
             draw();
           },
@@ -277,7 +293,9 @@
           ? Drupal.t(
               'Model ready. Reduced motion is on. Use the buttons to change the view in steps.',
             )
-          : Drupal.t('Model ready. Drag to rotate, hold Shift and drag to pan, or use the buttons.');
+          : Drupal.t(
+              'Model ready. Drag to rotate, hold Shift and drag to pan, or use the buttons.',
+            );
         if (moveFocus) {
           left.focus();
         }

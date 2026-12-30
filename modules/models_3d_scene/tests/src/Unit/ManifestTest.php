@@ -53,4 +53,26 @@ final class ManifestTest extends TestCase {
     }
   }
 
+  /**
+   * Replacement checks use verified contents and track missing annotations.
+   */
+  public function testReplacement(): void {
+    $note = ['part' => 'plate.obj', 'label' => 'Base'];
+    $saved = [
+      'files' => ['plate.obj' => 'a', 'post.obj' => 'b', 'rim.obj' => 'c'],
+      'manifest' => ['notes' => [$note]],
+    ];
+    $incoming = [
+      'files' => ['rim.obj' => 'c', 'lid.obj' => 'd', 'post.obj' => 'e'],
+      'manifest' => ['notes' => []],
+    ];
+    $this->assertSame([
+      'added' => ['lid.obj'],
+      'removed' => ['plate.obj'],
+      'changed' => ['post.obj'],
+      'notes' => ['plate.obj — Base'],
+    ], Manifest::compare($saved, $incoming));
+    $this->assertSame([], array_filter(Manifest::compare($saved, $saved)));
+  }
+
 }

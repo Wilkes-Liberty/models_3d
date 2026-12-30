@@ -16,6 +16,12 @@
  * The build callback receives the saved manifest, protected part URLs keyed
  * by file name and the digest map. Return a Drupal render array. Recheck
  * support before rendering and use the supplied URLs for geometry.
+ *
+ * A site may register a reviewed original ZIP by its exact SHA-256 digest.
+ * Use a trusted local inventory. Count all entries including directories.
+ * List every nonempty mesh relative to the prefix with size and SHA-256.
+ * Only these meshes are delivered. Other files remain in the private ZIP.
+ * Never derive a profile from metadata submitted with an upload.
  */
 function hook_models_3d_scene_profiles(): array {
   return [
@@ -23,6 +29,17 @@ function hook_models_3d_scene_profiles(): array {
       'label' => t('Assembly instructions'),
       'prepare' => [AssemblyProfile::class, 'prepare'],
       'build' => [AssemblyProfile::class, 'build'],
+      'source_archives' => [
+        AssemblyProfile::ARCHIVE_SHA256 => [
+          'label' => t('Workshop demonstration'),
+          'entries' => 4,
+          'prefix' => 'kit/',
+          'files' => [
+            'housing.obj' => [1240, AssemblyProfile::HOUSING_SHA256],
+            'lid.obj' => [812, AssemblyProfile::LID_SHA256],
+          ],
+        ],
+      ],
     ],
   ];
 }

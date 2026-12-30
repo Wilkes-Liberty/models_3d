@@ -4,6 +4,9 @@ dependencies:
   module:
     - file
     - media
+  enforced:
+    module:
+      - models_3d_scene
 id: media.field_scene_package
 field_name: field_scene_package
 entity_type: media
@@ -17,6 +20,6 @@ module: file
 locked: false
 cardinality: 1
 translatable: false
-indexes: {  }
+indexes: {}
 persist_with_no_fields: false
 custom_storage: false

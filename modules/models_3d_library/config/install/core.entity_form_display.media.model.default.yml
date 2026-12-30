@@ -18,21 +18,21 @@ content:
     settings:
       size: 60
       placeholder: ''
-    third_party_settings: {  }
+    third_party_settings: {}
   field_model_file:
     type: models_3d_upload
     weight: 1
     region: content
     settings:
       progress_indicator: throbber
-    third_party_settings: {  }
+    third_party_settings: {}
   status:
     type: boolean_checkbox
     weight: 2
     region: content
     settings:
       display_label: true
-    third_party_settings: {  }
+    third_party_settings: {}
 hidden:
   created: true
   uid: true

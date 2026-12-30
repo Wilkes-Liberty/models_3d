@@ -60,11 +60,20 @@ final class Delivery extends ControllerBase {
    */
   public function published(MediaInterface $media, string $digest, string $part): Response {
     if (!ModelMedia::inspect($media, $this->currentUser(), ['zip'])['access']->isAllowed()
-      || !($record = Packages::record($media)) || !hash_equals($record['digest'], $digest)
-      || ($part === 'export' && !$this->currentUser()->hasPermission('export 3d scenes'))) {
+      || !($record = Packages::record($media)) || !hash_equals(self::version($record), $digest)
+      || (in_array($part, ['export', 'original'], TRUE) && !$this->currentUser()->hasPermission('export 3d scenes'))
+      || ($part === 'original' && (!isset($record['original']) || !$media->access('update')
+        || !$this->currentUser()->hasPermission('download original 3d sources')))) {
       throw new NotFoundHttpException();
     }
     return self::deliver($record, $part);
+  }
+
+  /**
+   * Invalidate old links when settings change on a byte-identical ZIP.
+   */
+  private static function version(array $record): string {
+    return isset($record['original']) ? hash('sha256', $record['digest'] . ':' . $record['fid']) : $record['digest'];
   }
 
   /**
@@ -74,7 +83,14 @@ final class Delivery extends ControllerBase {
     try {
       $path = Packages::verify($record);
       $name = 'scene.zip';
-      if ($part === 'export') {
+      if ($part === 'export' && isset($record['original'])) {
+        $bytes = Packages::export($path, $record);
+        $hash = NULL;
+      }
+      elseif ($part === 'export' || $part === 'original') {
+        if ($part === 'original') {
+          $name = 'original.zip';
+        }
         $bytes = file_get_contents($path);
         $hash = $record['digest'];
       }
@@ -84,12 +100,12 @@ final class Delivery extends ControllerBase {
         if (!$entry || $zip->open($path, \ZipArchive::RDONLY) !== TRUE) {
           throw new NotFoundHttpException();
         }
-        $bytes = $zip->getFromName($entry, 100663297);
+        $bytes = $zip->getFromName(($record['original']['prefix'] ?? '') . $entry, 100663297);
         $hash = $record['files'][$entry];
         $name = 'part-' . $part . '.' . strtolower(pathinfo($entry, PATHINFO_EXTENSION));
         $zip->close();
       }
-      if (!is_string($bytes) || !hash_equals($hash, hash('sha256', $bytes))) {
+      if (!is_string($bytes) || ($hash !== NULL && !hash_equals($hash, hash('sha256', $bytes)))) {
         throw new NotFoundHttpException();
       }
       return new Response($bytes, 200, [
@@ -111,7 +127,7 @@ final class Delivery extends ControllerBase {
   public static function viewer(MediaInterface $media, array $record, ?string $token = NULL): array {
     $edit = $token !== NULL;
     $route = $edit ? 'models_3d_scene.preview' : 'models_3d_scene.part';
-    $params = $edit ? ['token' => $token] : ['media' => $media->id(), 'digest' => $record['digest']];
+    $params = $edit ? ['token' => $token] : ['media' => $media->id(), 'digest' => self::version($record)];
     $urls = [];
     foreach (array_keys($record['files']) as $index => $name) {
       $urls[$name] = Url::fromRoute($route, $params + ['part' => $index])->toString();
@@ -149,9 +165,18 @@ final class Delivery extends ControllerBase {
         $build['interaction']['#weight'] = -1;
       }
       if (\Drupal::currentUser()->hasPermission('export 3d scenes')) {
+        if (isset($record['original']) && $media->access('update')
+          && \Drupal::currentUser()->hasPermission('download original 3d sources')) {
+          $build['original'] = [
+            '#type' => 'link',
+            '#title' => t('Download unchanged original (.zip)'),
+            '#url' => Url::fromRoute($route, $params + ['part' => 'original']),
+            '#suffix' => ' ',
+          ];
+        }
         $build['export'] = [
           '#type' => 'link',
-          '#title' => t('Export scene (.zip)'),
+          '#title' => isset($record['original']) ? t('Export geometry and scene settings (.zip)') : t('Export scene (.zip)'),
           '#url' => Url::fromRoute($route, $params + ['part' => 'export']),
         ];
       }

@@ -16,20 +16,24 @@
               remove.type = 'button';
               remove.className = 'button button--small';
               const title = name.replace(/\s*\(\d+\)"?$/, '').replace(/^"/, '');
-              remove.textContent = title + ' ×';
-              remove.setAttribute('aria-label', Drupal.t('Remove @title', { '@title': title }));
-              remove.addEventListener('click', () => {
+              remove.textContent = `${title} ×`;
+              remove.setAttribute(
+                'aria-label',
+                Drupal.t('Remove @title', { '@title': title }),
+              );
+              function removeSelection() {
                 names.splice(index, 1);
                 search.value = names.filter(Boolean).join(', ');
                 update();
                 search.focus();
-              });
+              }
+              remove.addEventListener('click', removeSelection);
               selected.append(remove);
             });
           };
           $(search).on('autocompleteselect.scene', () => {
             queueMicrotask(() => {
-              search.value = search.value.replace(/,\s*$/, '') + ', ';
+              search.value = `${search.value.replace(/,\s*$/, '')}, `;
               update();
             });
           });
@@ -46,7 +50,9 @@
             return;
           }
           form.setAttribute('aria-busy', 'true');
-          status.textContent = Drupal.t('Checking the package and scanning each part. Please keep this tab open.');
+          status.textContent = Drupal.t(
+            'Checking the package and scanning each part. Keep this tab open.',
+          );
           event.submitter?.after(status);
         });
         window.addEventListener('pageshow', () => {

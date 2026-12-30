@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\models_3d_scene\Unit;
 
+use Drupal\models_3d_scene\EntryLimitException;
 use Drupal\models_3d_scene\SceneArchive;
 use PHPUnit\Framework\TestCase;
 
@@ -49,13 +50,70 @@ final class SceneArchiveTest extends TestCase {
     $path = $this->path();
     $this->assertTrue($zip->open($path, \ZipArchive::OVERWRITE));
     foreach ($members as $name => $bytes) {
-      $this->assertTrue($zip->addFromString($name, $bytes));
+      $this->assertTrue(str_ends_with($name, '/') ? $zip->addEmptyDir(rtrim($name, '/')) : $zip->addFromString($name, $bytes));
     }
     if ($link) {
       $zip->setExternalAttributesIndex(0, \ZipArchive::OPSYS_UNIX, 0120777 << 16);
     }
     $this->assertTrue($zip->close());
     return $path;
+  }
+
+  /**
+   * Distinguishes too many entries from an invalid ZIP before extraction.
+   */
+  public function testEntryLimit(): void {
+    $entries = ['part.obj' => self::OBJ];
+    for ($i = 0; $i < 151; $i++) {
+      $entries["folder$i/"] = '';
+    }
+    $path = $this->fixture($entries);
+    try {
+      SceneArchive::inspect($path, static fn() => TRUE);
+      $this->fail('Too many entries were accepted.');
+    }
+    catch (EntryLimitException $error) {
+      $this->assertSame(152, $error->entries);
+      $this->assertSame(96, $error->limit);
+    }
+  }
+
+  /**
+   * A pinned application retains every entry but exposes only verified meshes.
+   */
+  public function testOriginal(): void {
+    $entries = [
+      'source/surface.obj' => self::OBJ,
+      'source/empty.stl' => '',
+      'source/index.html' => '<html>Stored only</html>',
+      'source/style.mtl' => 'newmtl blue',
+    ];
+    for ($i = 0; $i < 148; $i++) {
+      $entries["source/folder$i/"] = '';
+    }
+    $path = $this->fixture($entries);
+    $digest = hash_file('sha256', $path);
+    $mesh = hash('sha256', self::OBJ);
+    $spec = [
+      'entries' => 152,
+      'prefix' => 'source/',
+      'files' => ['surface.obj' => [strlen(self::OBJ), $mesh]],
+    ];
+    $profiles = [['source_archives' => [$digest => $spec]]];
+    $scans = 0;
+    $scan = static function () use (&$scans): void {
+      $scans++;
+    };
+    $record = SceneArchive::inspect($path, $scan, $digest, $profiles);
+    $this->assertSame(4, $scans);
+    $this->assertSame(['surface.obj' => $mesh], $record['files']);
+    $this->assertSame(152, $record['original']['entries']);
+    $this->assertSame(4, $record['original']['members']);
+    $this->assertSame($digest, hash_file('sha256', $path));
+    $entries['source/index.html'] = 'Changed';
+    $changed = $this->fixture($entries);
+    $this->expectException(EntryLimitException::class);
+    SceneArchive::inspect($changed, $scan, NULL, $profiles);
   }
 
   /**
@@ -131,6 +189,8 @@ final class SceneArchiveTest extends TestCase {
    */
   public function testUnsafePackages(): void {
     foreach ([
+      ['cover.png' => 'invalid'],
+      ['paint.mtl' => '<script>'],
       ['../plane.obj' => self::OBJ],
       ['main.OBJ' => self::OBJ],
       ['MAIN.obj/side.obj' => self::OBJ],
@@ -161,6 +221,21 @@ final class SceneArchiveTest extends TestCase {
     }
     $this->expectException(\RuntimeException::class);
     SceneArchive::inspect($this->fixture(['main.obj' => self::OBJ], TRUE), static fn() => TRUE);
+  }
+
+  /**
+   * Source companions are inspected and never appear as renderable surfaces.
+   */
+  public function testCompanions(): void {
+    $path = $this->fixture([
+      'case.obj' => "mtllib paint/Oak Finish.mtl\n" . self::OBJ,
+      'paint/Oak Finish.mtl' => "newmtl oak\nmap_Kd grain.png\n",
+    ]);
+    $result = SceneArchive::inspect($path, static fn() => TRUE);
+    $this->assertSame(['case.obj'], array_keys($result['files']));
+    $this->assertSame([], $result['review']['missing_materials']);
+    $this->assertSame(['paint/grain.png'], $result['review']['missing_textures']);
+    $this->assertSame(2, $result['inventory']['members']);
   }
 
 }

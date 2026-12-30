@@ -4,6 +4,13 @@ A scene is one revisioned Drupal Media item. Use it for an assembly whose
 parts share a coordinate system. The block places the scene on a page.
 Edit the Media item to update all its placements.
 
+A museum can label the individual pieces of an artifact. A manufacturer
+can illustrate how an enclosure fits together. A teacher can create
+three views of a specimen and annotate a detail in each part. For a
+single object, use the lighter 3D model Media type instead. Neither
+workflow requires [Visualizations](https://www.drupal.org/project/visualizations)
+or a remote service.
+
 ## Prepare the site
 
 1. Install [3D Models](https://www.drupal.org/project/models_3d) and
@@ -17,7 +24,10 @@ Edit the Media item to update all its placements.
 3. Enable **3D Model Scenes**. Give editors the appropriate Media create,
    edit and view permissions, **Import and assemble 3D scenes** and
    **View published 3D scenes**. Give **Export 3D scene packages** only to
-   people allowed to take a copy of all the files.
+   people who may take a copy of the geometry and settings. For access
+   to source ZIPs, editors also need **Download original 3D source
+   archives** and permission to update the Media item. The source may
+   contain files that the viewer does not display.
 4. Grant **View published 3D scenes** and ordinary Media access to the
    intended audience. Everyone who can view the scene can retrieve every
    part, even a hidden one. Remove restricted material before import.
@@ -32,11 +42,20 @@ Edit the Media item to update all its placements.
    name. The scene copies the files. Editing or deleting an original
    model later leaves the scene unchanged.
 3. Select **Preview parts**. Keep the tab open during scanning. Check
-   the number of parts. Your private preview expires after two hours.
+   the part count and expand any missing paths. A missing material or
+   image may change the intended appearance. Ask the creator for the
+   matching file and preview a new copy, or continue with part colors.
+   The private preview expires after two hours.
 4. In **Parts**, select a part by name or click it in the preview.
    Use **Edit part** to change its label, group, position, orientation,
-   scale, color or opacity. Leave at least one part visible.
-5. In **Views & notes**, name a camera view or annotate a part. In
+   scale, color or opacity. **Live preview** updates with each change.
+   **Compare original settings** shows the opening part settings at the
+   same angle. Select **Return to my edits** to resume. Leave at least
+   one part visible.
+5. In **Suggestions**, try the front, side and top angles without saving
+   them. Use **Restore angle** to return. Add all three if they help your
+   audience, or use **Views & notes** to save a custom angle or annotation.
+   Use **Undo** or **Redo** to review the effect of a change. In
    **Viewer**, choose the controls available to visitors. A compatible
    interaction profile can add specialized controls on the saved page.
 6. Write a **Text alternative** explaining what the assembly shows,
@@ -52,11 +71,18 @@ For a Media reference field, allow the **3D scene** bundle, select the
 saved item in Media Library and display the rendered Media entity.
 
 Use **Replace the parts** on the full Media edit form to preview a different
-assembly. Starting with raw geometry creates fresh settings. To keep your
-settings, use **Export scene (.zip)** on the saved page and import the
-result. The ZIP contains the meshes and a version 1 scene.json with part
-settings, views, notes, controls, profile ID and text alternative. It
-excludes the Media name, grants, revision history and interaction code.
+assembly. Check the lists of new, changed and missing files and any
+annotations the replacement would lose. Confirm the replacement only
+after reviewing the new settings. Leaving without saving keeps the
+previous scene intact.
+
+**Download unchanged original (.zip)** returns the uploaded ZIP exactly
+as it arrived, including its supporting files. **Export geometry and scene
+settings (.zip)** creates a separate portable copy of the meshes and the
+current scene.json. Scenes assembled from existing Media offer **Export
+scene (.zip)**. Both portable exports include labels, views, annotations,
+controls, the profile ID and text alternative. They exclude source
+companions, the Media name, grants, revision history and interaction code.
 
 A receiving site needs its own scanner and the same profile module for
 specialized interactions. If a profile is unavailable, restore the module
@@ -67,15 +93,32 @@ through scene placements and delivery routes. It cannot recall copies.
 
 Use a standard unencrypted ZIP with regular OBJ and STL files. Use relative
 names such as housing/body.obj. Keep the folder structure when an
-interaction profile requires it. Remove hidden system files, material
-libraries, textures, scripts, links and nested archives. The editor never
-fetches external materials. Use a single-file model for a self-contained GLB.
+interaction profile requires it. Keep an unchanged source copy.
+The editor inventories MTL files, PNG and JPEG images and reports missing
+local paths referenced by OBJ and MTL files. Supporting files stay in the
+private original. The viewer uses part colors and never fetches external
+materials. Ordinary scene ZIPs cannot contain scripts, hidden system
+files, links or nested archives. Use a single-file model for a self-contained GLB.
 
 Allow up to 95 parts and 96 entries including explicit folders and the
 optional root scene.json. The limits are 64 MiB compressed, 96 MiB expanded,
 1 MiB of metadata, a 100 to 1 expansion ratio per entry and one million
 triangles in total. Site limits can be lower. A scene can have 12 views
 and 24 annotations. Geometry and settings are validated again on save.
+
+## Preserve a reviewed application archive
+
+When an archive also contains an application, ask a developer to register
+its exact digest and mesh inventory in a site module using the
+[interaction profile hook](models_3d_scene.api.php). A reviewed source
+may have up to 256 entries, including folders. The scanner checks the
+ZIP and each nonempty file. Empty supporting files are reported. Every
+nonempty OBJ and STL must match the inventory and pass validation. The
+site provides any additional controls. Uploaded code never runs.
+
+Changing even one byte requires a new review to use that profile. Verify
+rights to redistribute each part before publication. If you need both
+the source and your edited settings on a second site, keep both exports.
 
 ## Operations
 

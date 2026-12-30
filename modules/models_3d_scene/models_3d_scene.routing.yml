@@ -5,7 +5,7 @@ models_3d_scene.part:
   requirements:
     _entity_access: 'media.view'
     digest: '[a-f0-9]{64}'
-    part: '[0-9]{1,2}|export'
+    part: '[0-9]{1,2}|export|original'
   options:
     parameters:
       media:

@@ -11,11 +11,15 @@ parameters:
     -
       identifier: attribute.notFound
       message: '#PHPUnit.*(RunTestsInSeparateProcesses|Group)#'
-      path: tests/*
+      paths:
+        - tests/*
+        - modules/*/tests/*
       reportUnmatched: false
     # Only Drupal 11.3 and later provide this requirements attribute.
     -
       identifier: attribute.notFound
       message: '#LegacyRequirementsHook#'
-      path: models_3d.install
+      paths:
+        - models_3d.install
+        - modules/models_3d_scene/models_3d_scene.install
       reportUnmatched: false

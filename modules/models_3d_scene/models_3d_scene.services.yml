@@ -1,0 +1,6 @@
+services:
+  models_3d_scene.uninstall_validator:
+    class: Drupal\models_3d_scene\SceneUninstallValidator
+    arguments: ['@entity_type.manager', '@string_translation']
+    tags:
+      - { name: module_install.uninstall_validator }

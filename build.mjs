@@ -75,6 +75,14 @@ copyFileSync(
 const decoderRoot = output + '/decoders';
 mkdirSync(decoderRoot + '/draco', { recursive: true });
 mkdirSync(decoderRoot + '/basis', { recursive: true });
+// Both decoder READMEs in Three.js identify Apache 2.0. The bundled
+// model-viewer license has the same text as the upstream license.
+copyFileSync(
+  'node_modules/@google/model-viewer/LICENSE',
+  decoderRoot + '/LICENSE.txt',
+);
+// https://github.com/BinomialLLC/basis_universal/blob/7ed3d733fde74ca9d857097a2ec3b0ee0da9f7e0/NOTICE
+copyFileSync('licenses/BASIS-NOTICE.txt', decoderRoot + '/basis/NOTICE.txt');
 copyJs(
   source + '/examples/jsm/libs/draco/gltf/draco_decoder.js',
   decoderRoot + '/draco/draco_decoder.js',
@@ -119,9 +127,14 @@ writeFileSync(
     '',
     `three ${pkg.dependencies.three} (MIT) — LICENSE.txt`,
     `@babylonjs/core ${pkg.dependencies['@babylonjs/core']} (Apache-2.0) — BABYLON-LICENSE.md`,
+    `@babylonjs/loaders ${pkg.dependencies['@babylonjs/loaders']} (Apache-2.0) — BABYLON-LICENSE.md`,
     `@kitware/vtk.js ${pkg.dependencies['@kitware/vtk.js']} (BSD-3-Clause) — VTK-LICENSE.txt`,
     `@google/model-viewer ${pkg.dependencies['@google/model-viewer']} (Apache-2.0) — MODEL-VIEWER-LICENSE.txt`,
-    'Draco glTF decoder and Basis transcoder files are copied from three/examples/jsm/libs.',
+    'The following files come from three/examples/jsm/libs.',
+    'Draco glTF decoder (Apache-2.0) — decoders/LICENSE.txt',
+    'https://github.com/google/draco',
+    'Basis Universal transcoder (Apache-2.0) — decoders/LICENSE.txt and decoders/basis/NOTICE.txt',
+    'https://github.com/BinomialLLC/basis_universal',
     `esbuild ${pkg.devDependencies.esbuild} is a build tool and is not shipped in js/vendor.`,
     '',
   ].join('\n'),

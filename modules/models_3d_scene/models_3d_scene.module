@@ -10,7 +10,9 @@ declare(strict_types=1);
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\file\Entity\File;
 use Drupal\file\FileInterface;
+use Drupal\file\FileUsage\DatabaseFileUsageBackend;
 use Drupal\media\MediaInterface;
 use Drupal\models_3d_scene\Editor;
 use Drupal\models_3d_scene\Packages;
@@ -43,11 +45,55 @@ function models_3d_scene_media_presave(MediaInterface $media): void {
     throw new \RuntimeException('You do not have permission to replace the scene package.');
   }
   $record = Packages::record($media);
-  $file = $media->get(Packages::FIELD)->entity;
-  if (!$file instanceof FileInterface || !$record || !trim((string) $media->get(Packages::FIELD)->description)
+  $field = $media->get(Packages::FIELD);
+  $file = $field->entity;
+  $description = $field->first()?->get('description')->getValue();
+  if (!$file instanceof FileInterface || !$record || !trim((string) $description)
     || !hash_equals($record['digest'], hash_file('sha256', Packages::local($file)))) {
     throw new \RuntimeException('Review the scene package and add a description before saving.');
   }
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_delete() for Media.
+ *
+ * Core releases files on the current revision. Previous revisions may have
+ * used other private packages. Release only references to this deleted scene.
+ */
+function models_3d_scene_media_delete(MediaInterface $media): void {
+  if ($media->bundle() !== 'model_scene') {
+    return;
+  }
+  /** @var \Drupal\file\FileUsage\FileUsageInterface $usage */
+  $usage = \Drupal::service('file.usage');
+  if (!$usage instanceof DatabaseFileUsageBackend) {
+    return;
+  }
+  // The usage API can look up users of a file but has no reverse lookup.
+  // Page over core's type and ID index without loading historical revisions.
+  $records = \Drupal::keyValue('models_3d_scene');
+  $cursor = 0;
+  do {
+    $ids = \Drupal::database()->select('file_usage', 'u')
+      ->fields('u', ['fid'])
+      ->condition('type', 'media')
+      ->condition('id', (string) $media->id())
+      ->condition('module', 'file')
+      ->condition('fid', $cursor, '>')
+      ->orderBy('fid')
+      ->range(0, 50)
+      ->execute()->fetchCol();
+    foreach (File::loadMultiple($ids) as $file) {
+      if (!str_starts_with($file->getFileUri(), Packages::DIRECTORY . '/')) {
+        continue;
+      }
+      $record = $records->get($file->uuid());
+      if (($record['uuid'] ?? NULL) === $media->uuid() && ($record['fid'] ?? NULL) == $file->id()) {
+        $usage->delete($file, 'file', 'media', $media->id(), 0);
+      }
+    }
+    $cursor = (int) end($ids);
+  } while (count($ids) === 50);
 }
 
 /**

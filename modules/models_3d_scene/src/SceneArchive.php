@@ -34,7 +34,7 @@ final class SceneArchive {
    * @throws \RuntimeException
    *   If any member, scan or checksum fails.
    */
-  public static function inspect(string $path, callable $scan, ?string $expectedDigest = NULL): array {
+  public static function inspect(string $path, callable $scan, ?string $expectedDigest = NULL, array $profiles = []): array {
     $size = self::size($path, self::MAX_BYTES);
     $deadline = hrtime(TRUE) + 120000000000;
     $handles = [];
@@ -47,11 +47,24 @@ final class SceneArchive {
         throw new \RuntimeException('The package changed. Preview it again.');
       }
       self::scan($scan, $source, $digest, $deadline);
-      $opened = self::open($zip, $source, $size);
+      // Only a server-installed profile can recognize a reviewed source ZIP.
+      // Never trust an uploaded filename or manifest to opt into this mode.
+      $original = NULL;
+      foreach ($profiles as $profile) {
+        if (isset($profile['source_archives'][$digest])) {
+          $original = $profile['source_archives'][$digest];
+          break;
+        }
+      }
+      $opened = self::open($zip, $source, $size, $original ? 256 : self::MAX_ENTRIES);
+      if ($original) {
+        return self::original($zip, $original, $digest, $scan, $deadline, $handles);
+      }
       $files = [];
       $manifest = NULL;
       $triangles = 1000000;
-      foreach (self::members($zip, self::MAX_EXPANDED) as $name => $info) {
+      $members = self::members($zip, self::MAX_EXPANDED);
+      foreach ($members as $name => $info) {
         $file = self::stage($zip->getStream($name), $info['size'], $deadline, $handles);
         $hash = hash_file('sha256', $file);
         if (!$hash || hash_file('crc32b', $file) !== sprintf('%08x', $info['crc'])) {
@@ -65,6 +78,9 @@ final class SceneArchive {
           if (!is_array($manifest) || !str_starts_with(ltrim($data), '{')) {
             throw new \RuntimeException('Use a JSON object for scene.json.');
           }
+        }
+        elseif (!self::supported($name)) {
+          self::companion($file, $name);
         }
         else {
           $triangles -= self::geometry($file, $name);
@@ -81,7 +97,20 @@ final class SceneArchive {
       if (!$files) {
         throw new \RuntimeException('Include at least one OBJ or STL surface.');
       }
-      return ['digest' => $digest, 'files' => $files, 'manifest' => $manifest];
+      if (count($files) > 95) {
+        throw new \RuntimeException('Use up to 95 parts so there is room for the scene settings.');
+      }
+      return [
+        'digest' => $digest,
+        'files' => $files,
+        'manifest' => $manifest,
+        'review' => SceneReview::inspect($zip, array_keys($files)),
+        'inventory' => [
+          'prefix' => '',
+          'entries' => $zip->numFiles,
+          'members' => count($members),
+        ],
+      ];
     }
     finally {
       if ($opened) {
@@ -91,6 +120,67 @@ final class SceneArchive {
         fclose($handle);
       }
     }
+  }
+
+  /**
+   * Accounts for the entire reviewed original and exposes only approved meshes.
+   */
+  private static function original(\ZipArchive $zip, array $spec, string $digest, callable $scan, int $deadline, array &$handles): array {
+    $prefix = $spec['prefix'] ?? '';
+    $expected = $spec['files'] ?? [];
+    if ($zip->numFiles !== ($spec['entries'] ?? 0) || !$expected || count($expected) > 95
+      || !is_string($prefix) || ($prefix !== '' && !str_ends_with($prefix, '/'))) {
+      throw new \RuntimeException('Check the installed source inventory.');
+    }
+    $files = [];
+    $triangles = 1000000;
+    $members = self::members($zip, self::MAX_EXPANDED, TRUE);
+    foreach ($members as $name => $info) {
+      $name = (string) $name;
+      $relative = substr($name, strlen($prefix));
+      $render = str_starts_with($name, $prefix) && isset($expected[$relative]);
+      if (!$info['size']) {
+        if ($render || $info['crc'] !== 0) {
+          throw new \RuntimeException('An expected part is empty or corrupt.');
+        }
+        continue;
+      }
+      $file = self::stage($zip->getStream($name), $info['size'], $deadline, $handles);
+      $hash = hash_file('sha256', $file);
+      if (!$hash || hash_file('crc32b', $file) !== sprintf('%08x', $info['crc'])) {
+        throw new \RuntimeException('A source file failed its checksum.');
+      }
+      self::scan($scan, $file, $hash, $deadline);
+      if (!$render && self::supported($name)) {
+        throw new \RuntimeException('The installed inventory must identify every nonempty mesh.');
+      }
+      if ($render) {
+        if (!self::supported($relative) || $expected[$relative] !== [$info['size'], $hash]) {
+          throw new \RuntimeException('A part does not match the installed inventory.');
+        }
+        self::checkContent($file);
+        $triangles -= self::geometry($file, $relative);
+        if ($triangles < 0) {
+          throw new \RuntimeException('Use at most one million triangles across all parts.');
+        }
+        $files[$relative] = $hash;
+      }
+      fclose(array_pop($handles));
+    }
+    if (count($files) !== count($expected) || hrtime(TRUE) > $deadline) {
+      throw new \RuntimeException('The source inventory is incomplete or the scan timed out.');
+    }
+    return [
+      'digest' => $digest,
+      'files' => array_replace($expected, $files),
+      'manifest' => NULL,
+      'review' => SceneReview::inspect($zip, array_keys($files), $prefix),
+      'original' => [
+        'prefix' => $prefix,
+        'entries' => $zip->numFiles,
+        'members' => count($members),
+      ],
+    ];
   }
 
   /**
@@ -210,15 +300,32 @@ final class SceneArchive {
   /**
    * Requires consistent local and central ZIP metadata.
    */
-  private static function open(\ZipArchive $zip, string $path, int $size): bool {
+  private static function open(\ZipArchive $zip, string $path, int $size, int $limit = self::MAX_ENTRIES): bool {
     if ($size < 22) {
       throw new \RuntimeException('Use a complete ZIP package.');
     }
-    $count = self::entryCount($path, $size);
+    $count = self::entryCount($path, $size, $limit);
     if ($zip->open($path, \ZipArchive::CHECKCONS | \ZipArchive::RDONLY) !== TRUE || $zip->numFiles !== $count) {
       throw new \RuntimeException('The ZIP directory is inconsistent.');
     }
     return TRUE;
+  }
+
+  /**
+   * Checks private companions. The viewer never loads or interprets them.
+   */
+  private static function companion(string $path, string $name): void {
+    $type = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    if ($type === 'mtl') {
+      if (filesize($path) > self::MAX_METADATA || !preg_match('/\A[\x20-\x7e\r\n\t]+\z/D', file_get_contents($path))) {
+        throw new \RuntimeException('Use plain text material files of up to 1 MiB.');
+      }
+      return;
+    }
+    $info = @getimagesize($path);
+    if (!$info || $info[2] !== ($type === 'png' ? IMAGETYPE_PNG : IMAGETYPE_JPEG)) {
+      throw new \RuntimeException('Check the format and extension of each PNG or JPEG companion.');
+    }
   }
 
   /**
@@ -233,17 +340,23 @@ final class SceneArchive {
    *
    * Only single-disk classic ZIPs without archive comments are supported.
    */
-  private static function entryCount(string $source, int $size): int {
+  private static function entryCount(string $source, int $size, int $limit): int {
     $end = file_get_contents($source, FALSE, NULL, -22);
     if (!$end || !str_starts_with($end, "PK\x05\x06")) {
       throw new \RuntimeException('Use a standard ZIP without an archive comment.');
     }
     $info = unpack('vdisk/vstart/vlocal/vcount/Vlength/Voffset/vcomment', $end, 4);
     if (!$info || $info['disk'] || $info['start'] || $info['comment']
-      || !$info['count'] || $info['count'] > self::MAX_ENTRIES || $info['local'] !== $info['count']
-      || $info['length'] > 65536 || $info['offset'] + $info['length'] !== $size - 22
+      || !$info['count'] || $info['count'] === 65535 || $info['local'] !== $info['count']
+      || $info['offset'] + $info['length'] !== $size - 22
       || file_get_contents($source, FALSE, NULL, 0, 4) !== "PK\x03\x04") {
-      throw new \RuntimeException('Use one standard ZIP with at most 96 entries.');
+      throw new \RuntimeException('Create a single standard ZIP without ZIP64 or split volumes.');
+    }
+    if ($info['count'] > $limit) {
+      throw new EntryLimitException($info['count'], $limit);
+    }
+    if ($info['length'] > 65536) {
+      throw new \RuntimeException('The ZIP directory is too large. Shorten folder and file names.');
     }
     return $info['count'];
   }
@@ -251,7 +364,7 @@ final class SceneArchive {
   /**
    * Checks every advertised size, path and type before expanding any member.
    */
-  private static function members(\ZipArchive $zip, int $remaining): array {
+  private static function members(\ZipArchive $zip, int $remaining, bool $original = FALSE): array {
     $files = [];
     $seen = [];
     $directories = [];
@@ -276,13 +389,19 @@ final class SceneArchive {
         }
         continue;
       }
-      if ($name === 'scene.json') {
+      if ($original) {
+        if (!$info['size']) {
+          $files[$name] = $info;
+          continue;
+        }
+      }
+      elseif ($name === 'scene.json') {
         if ($info['size'] > self::MAX_METADATA) {
           throw new \RuntimeException('Use at most 1 MiB of scene settings.');
         }
       }
-      elseif (!self::supported($name)) {
-        throw new \RuntimeException('Include only OBJ and STL parts and an optional scene.json.');
+      elseif (!self::supported($name) && !preg_match('/^[^.]+\.(mtl|png|jpe?g)$/Di', basename($name))) {
+        throw new \RuntimeException('Include OBJ or STL parts, optional MTL, PNG or JPEG files and optional scene.json.');
       }
       if ($info['size'] < 1 || $info['size'] > $remaining || $info['comp_size'] < 1
         || $info['size'] > self::MAX_RATIO * $info['comp_size']) {
@@ -412,7 +531,7 @@ final class SceneArchive {
       if ($line === '' || str_starts_with($line, '#')) {
         continue;
       }
-      if (preg_match('/^(?:mtllib [a-zA-Z0-9_-]+\.mtl|(?:usemtl|g|o) [a-zA-Z0-9_ .:-]+|s (?:on|off|[0-9]+))$/D', $line)) {
+      if (preg_match('/^(?:mtllib (?:[a-zA-Z0-9_][a-zA-Z0-9_ .-]*\/){0,7}[a-zA-Z0-9_][a-zA-Z0-9_ -]*\.(?i:mtl)|(?:usemtl|g|o) [a-zA-Z0-9_ .:-]+|s (?:on|off|[0-9]+))$/D', $line)) {
         if (++$groups > 4096) {
           throw new \RuntimeException('Reduce the number of object groups and materials.');
         }

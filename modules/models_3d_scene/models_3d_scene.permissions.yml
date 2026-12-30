@@ -9,3 +9,7 @@ export 3d scenes:
 view published 3d scenes:
   title: 'View published 3D scenes'
   description: 'View and retrieve the geometry of all parts, including hidden parts, on accessible published scenes.'
+download original 3d sources:
+  title: 'Download original 3D source archives'
+  description: 'Retrieve the entire original, including files outside the viewer. Requires scene export and Media update access.'
+  restrict access: true

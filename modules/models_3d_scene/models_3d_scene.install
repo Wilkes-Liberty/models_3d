@@ -20,3 +20,14 @@ function models_3d_scene_requirements($phase): array {
   }
   return $result;
 }
+
+/**
+ * Implements hook_uninstall().
+ */
+function models_3d_scene_uninstall(): void {
+  // Recheck before clearing package metadata. Drupal's file retention policy
+  // still applies to the private files, even after the module is removed.
+  if (!\Drupal::service('models_3d_scene.uninstall_validator')->validate('models_3d_scene')) {
+    \Drupal::keyValue('models_3d_scene')->deleteAll();
+  }
+}

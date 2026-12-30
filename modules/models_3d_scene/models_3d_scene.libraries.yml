@@ -9,6 +9,9 @@ scene:
     - core/once
     - models_3d/model_bytes
 author:
+  css:
+    component:
+      css/author.css: {}
   js:
     js/author.js: {}
   dependencies:

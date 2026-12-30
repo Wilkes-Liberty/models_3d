@@ -119,7 +119,11 @@ final class Packages {
         }
         SceneArchive::pack($path, $sources, $initial);
       }
-      $record = SceneArchive::inspect($path, self::scan(...));
+      $record = SceneArchive::inspect($path, self::scan(...), NULL, $profiles);
+      if ($upload) {
+        $record['original'] ??= $record['inventory'];
+      }
+      unset($record['inventory']);
       $record['manifest'] ??= Manifest::initial($record['files'], $profiles);
       if (isset($record['manifest']['alternative'])) {
         $text = $record['manifest']['alternative'];
@@ -203,15 +207,28 @@ final class Packages {
     }
     $target = self::path();
     try {
-      self::scan($path);
-      $manifest['alternative'] = $description;
-      SceneArchive::pack($target, $parts, $manifest);
-      $verified = SceneArchive::inspect($target, self::scan(...));
-      if ($record['files'] !== $verified['files'] || $manifest != $verified['manifest']) {
-        throw new \RuntimeException('The parts changed. Preview the package again.');
+      if (isset($record['original'])) {
+        if (!copy($path, $target) || !chmod($target, 0600)) {
+          throw new \RuntimeException('Cannot preserve the original package.');
+        }
+        $verified = SceneArchive::inspect($target, self::scan(...), $record['digest'], self::profiles());
+        $verified['original'] ??= $verified['inventory'];
+        if ($verified['original'] !== $record['original'] || $verified['files'] !== $record['files']) {
+          throw new \RuntimeException('The source inventory changed. Review the original again.');
+        }
+        $verified['manifest'] = $manifest;
+      }
+      else {
+        self::scan($path);
+        $manifest['alternative'] = $description;
+        SceneArchive::pack($target, $parts, $manifest);
+        $verified = SceneArchive::inspect($target, self::scan(...));
+        if ($record['files'] !== $verified['files'] || $manifest != $verified['manifest']) {
+          throw new \RuntimeException('The parts changed. Preview the package again.');
+        }
       }
       $verified['alternative'] = $description;
-      unset($verified['manifest']['alternative']);
+      unset($verified['manifest']['alternative'], $verified['inventory']);
       $verified = self::register($target, $media, $verified);
       $target = NULL;
       $file = File::load($verified['fid']);
@@ -220,6 +237,44 @@ final class Packages {
     }
     finally {
       if (isset($target) && is_file($target)) {
+        unlink($target);
+      }
+    }
+  }
+
+  /**
+   * Builds a portable scene from approved geometry without copying other files.
+   */
+  public static function export(string $path, array $record): string {
+    $source = new \ZipArchive();
+    $zip = new \ZipArchive();
+    $target = self::path();
+    try {
+      if ($source->open($path, \ZipArchive::RDONLY) !== TRUE
+        || $zip->open($target, \ZipArchive::CREATE | \ZipArchive::EXCL) !== TRUE) {
+        throw new \RuntimeException('The original or export location is unavailable.');
+      }
+      $remaining = 100663296;
+      foreach ($record['files'] as $file => $hash) {
+        $content = $source->getFromName($record['original']['prefix'] . $file, $remaining + 1);
+        if (!is_string($content) || strlen($content) > $remaining || !hash_equals($hash, hash('sha256', $content))
+          || !$zip->addFromString($file, $content)) {
+          throw new \RuntimeException('A part could not be verified for export.');
+        }
+        $remaining -= strlen($content);
+      }
+      $manifest = $record['manifest'] + ['alternative' => $record['alternative']];
+      $json = json_encode($manifest, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+      if (strlen($json) > min(1048576, $remaining) || !$zip->addFromString('scene.json', $json)
+        || !$zip->close() || !chmod($target, 0600) || filesize($target) > 67108864) {
+        throw new \RuntimeException('Unable to create a portable scene within the package limits.');
+      }
+      self::scan($target);
+      return file_get_contents($target);
+    }
+    finally {
+      unset($source, $zip);
+      if (is_file($target)) {
         unlink($target);
       }
     }

@@ -48,6 +48,26 @@ final class Manifest {
   }
 
   /**
+   * Compares by relative path and verified contents, never by file order.
+   */
+  public static function compare(array $saved, array $incoming): array {
+    $before = $saved['files'];
+    $after = $incoming['files'];
+    $notes = [];
+    foreach ($saved['manifest']['notes'] as $note) {
+      if (!in_array($note, $incoming['manifest']['notes'])) {
+        $notes[] = $note['part'] . ' — ' . $note['label'];
+      }
+    }
+    return [
+      'added' => array_keys(array_diff_key($after, $before)),
+      'removed' => array_keys(array_diff_key($before, $after)),
+      'changed' => array_keys(array_diff_assoc(array_intersect_key($after, $before), $before)),
+      'notes' => $notes,
+    ];
+  }
+
+  /**
    * Rejects unknown keys, out-of-bounds values and dangling references.
    */
   public static function validate(array $data, array $files, array $profiles): void {

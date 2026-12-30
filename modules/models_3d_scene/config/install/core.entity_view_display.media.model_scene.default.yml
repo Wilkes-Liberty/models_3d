@@ -14,8 +14,8 @@ content:
   field_scene_package:
     type: models_3d_scene
     label: hidden
-    settings: {  }
-    third_party_settings: {  }
+    settings: {}
+    third_party_settings: {}
     weight: 0
     region: content
 hidden:

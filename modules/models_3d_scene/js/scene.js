@@ -2,6 +2,12 @@
  * @file
  * Edit and explore model assemblies with the same local rendering engine.
  */
+/**
+ * @param {object} Drupal
+ *   Drupal behavior and translation API.
+ * @param {Function} once
+ *   Drupal behavior initialization guard.
+ */
 ((Drupal, once) => {
   const sessions = new WeakMap();
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -9,7 +15,7 @@
 
   function el(parent, tag, style, text) {
     const node = document.createElement(tag);
-    if (style) node.className = 'msc-' + style;
+    if (style) node.className = `msc-${style}`;
     if (text !== undefined) node.textContent = text;
     parent.append(node);
     return node;
@@ -63,18 +69,19 @@
     if (edit && !hidden) throw new Error('Missing scene field');
     if (
       !vendor.startsWith('/') ||
-      new URL(vendor, location.href).origin !== location.origin
+      new URL(vendor, window.location.href).origin !== window.location.origin
     )
       throw new Error('Invalid library path');
     const [T, obj, stl] = await Promise.all([
-      import(vendor + 'three.js'),
-      import(vendor + 'OBJLoader.js'),
-      import(vendor + 'STLLoader.js'),
+      import(`${vendor}three.js`),
+      import(`${vendor}OBJLoader.js`),
+      import(`${vendor}STLLoader.js`),
     ]);
     signal.throwIfAborted();
     const shell = el(root, 'div', 'shell');
     signal.addEventListener('abort', () => shell.remove(), { once: true });
     const hero = el(shell, 'div', 'hero');
+    const preview = edit ? el(hero, 'div', 'preview') : null;
     const stage = el(hero, 'div', 'stage');
     const canvas = el(stage, 'canvas');
     canvas.tabIndex = 0;
@@ -96,11 +103,11 @@
     const assembly = new T.Group();
     scene.add(pivot);
     pivot.add(assembly);
-    const key = new T.DirectionalLight(0xfff9ed, 2.1);
-    key.position.set(3, 5, 6);
+    const keyLight = new T.DirectionalLight(0xfff9ed, 2.1);
+    keyLight.position.set(3, 5, 6);
     const rim = new T.DirectionalLight(0xc2e5ff, 1.45);
     rim.position.set(-4, 1, -3);
-    scene.add(new T.HemisphereLight(0xffffff, 0xa1b3c4, 1.65), key, rim);
+    scene.add(new T.HemisphereLight(0xffffff, 0xa1b3c4, 1.65), keyLight, rim);
     const objects = new Map();
     const localBounds = new Map();
     const surface = new Map();
@@ -115,55 +122,58 @@
       },
       { once: true },
     );
-    const parts = manifest.parts;
+    const { parts } = manifest;
     const defaults = new Set(
       parts.filter((part) => part.visible).map((part) => part.file),
     );
     function partName(part) {
-      return part.group ? part.group + ' / ' + part.label : part.label;
+      return part.group ? `${part.group} / ${part.label}` : part.label;
     }
     let cursor = 0;
     let done = 0;
     let total = 0;
+    // Keep at most three component downloads in progress at a time.
     async function next() {
-      while (cursor < parts.length) {
-        const { file } = parts[cursor++];
-        if (!Object.hasOwn(urls, file)) throw new Error('Missing component');
-        const data = await Drupal.models3d.readBytes(
-          urls[file],
-          100663296,
-          signal,
-        );
-        signal.throwIfAborted();
-        total += data.byteLength;
-        if (total > 100663296) throw new Error('Oversized scene');
-        const material = new T.MeshStandardMaterial({
-          side: T.DoubleSide,
-          roughness: 0.63,
-          metalness: 0.05,
-        });
-        surface.set(file, material);
-        const mesh = /\.obj$/i.test(file)
-          ? new obj.OBJLoader().parse(new TextDecoder().decode(data))
-          : new T.Mesh(new stl.STLLoader().parse(data), material);
-        mesh.traverse((child) => {
-          if (!child.isMesh) return;
-          if (child.material !== material) {
-            [child.material].flat().forEach((previous) => previous.dispose());
-            child.material = material;
-          }
-          if (!child.geometry.attributes.normal)
-            child.geometry.computeVertexNormals();
-          child.userData.part = file;
-        });
-        localBounds.set(file, new T.Box3().setFromObject(mesh));
-        assembly.add(mesh);
-        objects.set(file, mesh);
-        status.textContent = Drupal.t('Loading parts… @done of @count', {
-          '@done': ++done,
-          '@count': parts.length,
-        });
-      }
+      if (cursor >= parts.length) return;
+      const { file } = parts[cursor];
+      cursor += 1;
+      if (!Object.hasOwn(urls, file)) throw new Error('Missing component');
+      const data = await Drupal.models3d.readBytes(
+        urls[file],
+        100663296,
+        signal,
+      );
+      signal.throwIfAborted();
+      total += data.byteLength;
+      if (total > 100663296) throw new Error('Oversized scene');
+      const material = new T.MeshStandardMaterial({
+        side: T.DoubleSide,
+        roughness: 0.63,
+        metalness: 0.05,
+      });
+      surface.set(file, material);
+      const mesh = /\.obj$/i.test(file)
+        ? new obj.OBJLoader().parse(new TextDecoder().decode(data))
+        : new T.Mesh(new stl.STLLoader().parse(data), material);
+      mesh.traverse((child) => {
+        if (!child.isMesh) return;
+        if (child.material !== material) {
+          [child.material].flat().forEach((previous) => previous.dispose());
+          child.material = material;
+        }
+        if (!child.geometry.attributes.normal)
+          child.geometry.computeVertexNormals();
+        child.userData.part = file;
+      });
+      localBounds.set(file, new T.Box3().setFromObject(mesh));
+      assembly.add(mesh);
+      objects.set(file, mesh);
+      done += 1;
+      status.textContent = Drupal.t('Loading parts… @done of @count', {
+        '@done': done,
+        '@count': parts.length,
+      });
+      return next();
     }
     await Promise.all(Array.from({ length: 3 }, next));
     signal.throwIfAborted();
@@ -242,7 +252,7 @@
         );
         renderer.clippingPlanes = [plane];
       } else renderer.clippingPlanes = [];
-      percent.textContent = Math.round(view.zoom * 100) + '%';
+      percent.textContent = `${Math.round(view.zoom * 100)}%`;
       renderer.render(scene, camera);
       marker.hidden = true;
       if (activeNote && objects.get(activeNote.part)?.visible) {
@@ -252,8 +262,8 @@
           .project(camera);
         if (Math.abs(center.x) <= 1 && Math.abs(center.y) <= 1) {
           marker.hidden = false;
-          marker.style.left = (center.x + 1) * 50 + '%';
-          marker.style.top = (1 - center.y) * 50 + '%';
+          marker.style.left = `${(center.x + 1) * 50}%`;
+          marker.style.top = `${(1 - center.y) * 50}%`;
           marker.textContent = String(manifest.notes.indexOf(activeNote) + 1);
         }
       }
@@ -267,13 +277,17 @@
     signal.addEventListener('abort', () => observer.disconnect(), {
       once: true,
     });
+    const initial = edit ? JSON.parse(JSON.stringify(manifest)) : null;
+    let comparing = false;
+    let compare;
     function update() {
       // Frame the visible assembly in model units before applying the camera.
       // Derive this frame from the manifest on every edit and on reopen so
       // saved views and Home share one origin without moving individual parts.
       const bounds = new T.Box3();
       let count = 0;
-      manifest.parts.forEach((part) => {
+      const display = comparing ? initial : manifest;
+      display.parts.forEach((part) => {
         const mesh = objects.get(part.file);
         const material = surface.get(part.file);
         mesh.visible = part.visible && part.opacity > 0;
@@ -281,16 +295,18 @@
         mesh.rotation.set(...part.rotation.map(T.MathUtils.degToRad));
         mesh.scale.setScalar(part.scale);
         if (mesh.visible) {
-          count++;
+          count += 1;
           mesh.updateMatrix();
-          bounds.union(localBounds.get(part.file).clone().applyMatrix4(mesh.matrix));
+          bounds.union(
+            localBounds.get(part.file).clone().applyMatrix4(mesh.matrix),
+          );
         }
         material.color.set(part.color);
         material.opacity = part.opacity;
         material.transparent = part.opacity < 1;
         material.depthWrite = !material.transparent;
         material.emissive.setHex(
-          highlight && selected === part.file ? 0x12494b : 0,
+          !comparing && highlight && selected === part.file ? 0x12494b : 0,
         );
       });
       if (count) {
@@ -298,7 +314,9 @@
         if (!Number.isFinite(sphere.radius) || sphere.radius <= 0)
           throw new Error('Invalid bounds');
         assembly.scale.setScalar(1 / sphere.radius);
-        assembly.position.copy(sphere.center).multiplyScalar(-1 / sphere.radius);
+        assembly.position
+          .copy(sphere.center)
+          .multiplyScalar(-1 / sphere.radius);
       }
       empty.hidden = count > 0;
       summary.textContent = Drupal.t('@shown of @all visible', {
@@ -308,6 +326,23 @@
       queue();
     }
 
+    if (preview) {
+      el(preview, 'strong', '', Drupal.t('Live preview'));
+      compare = button(preview, Drupal.t('Compare original settings'), () => {
+        comparing = !comparing;
+        compare.setAttribute('aria-pressed', String(comparing));
+        compare.textContent = comparing
+          ? Drupal.t('Return to my edits')
+          : Drupal.t('Compare original settings');
+        status.textContent = comparing
+          ? Drupal.t(
+              'Showing the opening part settings at the current angle. Editing a part returns to the live preview.',
+            )
+          : Drupal.t('Showing your current settings.');
+        update();
+      });
+      compare.setAttribute('aria-pressed', 'false');
+    }
     function move({ x = 0, y = 0, pan = [0, 0], zoom = 1, reset = false }) {
       if (reset) {
         view = home();
@@ -407,6 +442,7 @@
     cameraAction(directions, Drupal.t('Pan down'), { pan: [0, 0.15] });
     if (edit || manifest.controls.cutaway) {
       const cut = details(hero, Drupal.t('Cross section'));
+      let depth;
       const axis = select(
         cut,
         Drupal.t('Slice direction'),
@@ -423,7 +459,7 @@
           queue();
         },
       );
-      const depth = field(cut, Drupal.t('Slice position'), 'range', 0, {
+      depth = field(cut, Drupal.t('Slice position'), 'range', 0, {
         min: -100,
         max: 100,
         disabled: true,
@@ -452,6 +488,12 @@
     function sync(final = true) {
       if (edit) {
         const current = JSON.stringify(manifest);
+        if (comparing && current !== hidden.value) {
+          comparing = false;
+          compare.setAttribute('aria-pressed', 'false');
+          compare.textContent = Drupal.t('Compare original settings');
+          status.textContent = Drupal.t('Showing your current settings.');
+        }
         hidden.value = current;
         root.dataset.scene = JSON.stringify({ ...config, manifest });
         if (final && committed !== current) {
@@ -466,6 +508,28 @@
       }
       update();
     }
+    const aside = el(shell, 'div', 'side');
+    const heading = el(aside, 'div', 'header');
+    el(
+      heading,
+      'strong',
+      '',
+      edit ? Drupal.t('Edit scene') : Drupal.t('Explore'),
+    );
+    const nav = el(aside, 'div', 'nav');
+    const panel = el(aside, 'div', 'panel');
+    const tabs = new Map();
+    let currentTab;
+    let query = '';
+    function renderSidebar() {
+      if (!tabs.size) return;
+      tabs.forEach(({ choice }, key) =>
+        choice.setAttribute('aria-pressed', String(key === currentTab)),
+      );
+      panel.replaceChildren();
+      tabs.get(currentTab).paint();
+      panel.scrollTop = 0;
+    }
     function history(from, to) {
       if (!from.length) return;
       to.push(committed);
@@ -476,14 +540,6 @@
       renderSidebar();
     }
 
-    const aside = el(shell, 'div', 'side');
-    const heading = el(aside, 'div', 'header');
-    el(
-      heading,
-      'strong',
-      '',
-      edit ? Drupal.t('Edit scene') : Drupal.t('Explore'),
-    );
     if (edit) {
       undoButton = button(heading, Drupal.t('Undo'), () => history(undo, redo));
       redoButton = button(heading, Drupal.t('Redo'), () => history(redo, undo));
@@ -500,27 +556,13 @@
         }
       });
     }
-    const nav = el(aside, 'div', 'nav');
-    const panel = el(aside, 'div', 'panel');
-    const tabs = new Map();
-    let currentTab;
-    let query = '';
     function tab(key, label, paint) {
       const choice = button(nav, label, () => {
         currentTab = key;
         renderSidebar();
       });
       tabs.set(key, { choice, paint });
-      currentTab ||= key;
-    }
-    function renderSidebar() {
-      if (!tabs.size) return;
-      tabs.forEach(({ choice }, key) =>
-        choice.setAttribute('aria-pressed', String(key === currentTab)),
-      );
-      panel.replaceChildren();
-      tabs.get(currentTab).paint();
-      panel.scrollTop = 0;
+      if (!currentTab) currentTab = key;
     }
     function choose(file) {
       selected = file;
@@ -571,33 +613,6 @@
         placeholder: Drupal.t('Name, group or file'),
       });
       const action = el(panel, 'div', 'tools');
-      function setVisible(list, value) {
-        list.forEach((part) => {
-          part.visible = value;
-        });
-        sync();
-        paint();
-      }
-      button(action, Drupal.t('Show all'), () =>
-        setVisible(manifest.parts, true),
-      );
-      button(action, Drupal.t('Hide all'), () =>
-        setVisible(manifest.parts, false),
-      );
-      button(action, Drupal.t('Restore visibility'), () => {
-        manifest.parts.forEach((part) => {
-          part.visible = defaults.has(part.file);
-        });
-        sync();
-        paint();
-      });
-      button(action, Drupal.t('Show selected only'), () => {
-        manifest.parts.forEach((part) => {
-          part.visible = part.file === selected;
-        });
-        sync();
-        paint();
-      });
       if (edit)
         el(
           panel,
@@ -608,7 +623,13 @@
           ),
         );
       const list = el(panel, 'div', 'list');
-      function paint() {
+      function paint(changedParts, show) {
+        if (changedParts) {
+          changedParts.forEach((part) => {
+            part.visible = show;
+          });
+          sync();
+        }
         const previous = panel.scrollTop;
         const active = Array.from(list.querySelectorAll('input')).indexOf(
           document.activeElement,
@@ -644,9 +665,7 @@
           );
           check.indeterminate =
             !check.checked && members.some((part) => part.visible);
-          check.addEventListener('change', () =>
-            setVisible(members, check.checked),
-          );
+          check.addEventListener('change', () => paint(members, check.checked));
           el(groupBar, 'span', '', String(members.length));
           members.forEach((part) => {
             const row = el(list, 'div', 'row');
@@ -658,7 +677,7 @@
               Drupal.t('Show @part', { '@part': partName(part) }),
             );
             visible.addEventListener('change', () =>
-              setVisible([part], visible.checked),
+              paint([part], visible.checked),
             );
             const swatch = el(row, 'span', 'swatch');
             swatch.style.backgroundColor = part.color;
@@ -687,6 +706,22 @@
             .querySelectorAll('input')
             [active]?.focus({ preventScroll: true });
       }
+      button(action, Drupal.t('Show all'), () => paint(manifest.parts, true));
+      button(action, Drupal.t('Hide all'), () => paint(manifest.parts, false));
+      button(action, Drupal.t('Restore visibility'), () => {
+        manifest.parts.forEach((part) => {
+          part.visible = defaults.has(part.file);
+        });
+        sync();
+        paint();
+      });
+      button(action, Drupal.t('Show selected only'), () => {
+        manifest.parts.forEach((part) => {
+          part.visible = part.file === selected;
+        });
+        sync();
+        paint();
+      });
       filter.addEventListener('input', () => {
         query = filter.value;
         paint();
@@ -732,11 +767,10 @@
       ];
       if (groups.length) {
         const choices = el(panel, 'datalist');
-        choices.id =
-          'msc-groups-' + crypto.getRandomValues(new Uint32Array(1))[0];
+        choices.id = `msc-groups-${crypto.getRandomValues(new Uint32Array(1))[0]}`;
         group.setAttribute('list', choices.id);
-        groups.forEach((name) => {
-          el(choices, 'option').value = name;
+        groups.forEach((groupName) => {
+          el(choices, 'option').value = groupName;
         });
       }
       const visible = field(
@@ -758,13 +792,13 @@
         Math.round(part.opacity * 100),
         { min: 0, max: 100 },
       );
-      const amount = el(appearance, 'span', '', opacity.value + '%');
+      const amount = el(appearance, 'span', '', `${opacity.value}%`);
       [opacity, color].forEach((input) => {
         input.addEventListener('input', () => {
           highlight = false;
           part.color = color.value;
           part.opacity = opacity.valueAsNumber / 100;
-          amount.textContent = opacity.value + '%';
+          amount.textContent = `${opacity.value}%`;
           sync(false);
         });
         input.addEventListener('change', () => sync());
@@ -885,7 +919,7 @@
         manifest.notes.forEach((item, index) => {
           const row = el(notes, 'div', 'item');
           const part = find(item.part);
-          button(row, index + 1 + '. ' + part.label, () => {
+          button(row, `${index + 1}. ${part.label}`, () => {
             selected = item.part;
             highlight = true;
             activeNote = item;
@@ -932,6 +966,137 @@
             renderSidebar();
           });
         }
+      }
+    }
+
+    function suggestionsPanel() {
+      el(panel, 'strong', '', Drupal.t('Optional improvements'));
+      el(
+        panel,
+        'p',
+        'hint',
+        Drupal.t(
+          'Choose what to add. You can undo each change before saving. Your original files stay intact.',
+        ),
+      );
+      const add = (text, action) => {
+        const choice = button(panel, text, () => {
+          action();
+          sync();
+          renderSidebar();
+          status.textContent = Drupal.t(
+            'Scene updated. Use Undo to reverse the change.',
+          );
+          undoButton.focus();
+        });
+        return choice;
+      };
+      if (!manifest.views.length) {
+        el(
+          panel,
+          'p',
+          'hint',
+          Drupal.t(
+            'Give visitors three starting angles without changing the opening view. Check the angles in Views & notes.',
+          ),
+        );
+        const angles = [
+          { ...home(), label: Drupal.t('Front') },
+          { ...home(), label: Drupal.t('Side'), y: rounded(Math.PI / 2) },
+          { ...home(), label: Drupal.t('Top'), x: rounded(Math.PI / 2) },
+        ];
+        const controls = el(panel, 'div', 'tools');
+        const previous = { ...view, pan: [...view.pan] };
+        const show = (angle) => {
+          view = { ...angle, pan: [...angle.pan] };
+          queue();
+        };
+        angles.forEach((angle) => {
+          button(
+            controls,
+            Drupal.t('Try @angle', { '@angle': angle.label }),
+            () => {
+              show(angle);
+              status.textContent = Drupal.t(
+                'Previewing @angle. Your saved views are unchanged.',
+                {
+                  '@angle': angle.label,
+                },
+              );
+            },
+          );
+        });
+        button(controls, Drupal.t('Restore angle'), () => {
+          show(previous);
+          status.textContent = Drupal.t('Restored the previous angle.');
+        });
+        add(Drupal.t('Add front, side and top views'), () => {
+          manifest.views.push(...angles);
+        });
+      }
+      if (!manifest.notes.length) {
+        el(
+          panel,
+          'p',
+          'hint',
+          Drupal.t(
+            'Explain a detail that visitors might miss. Choose a part and write a short annotation.',
+          ),
+        );
+        button(panel, Drupal.t('Write an annotation'), () => {
+          currentTab = 'extras';
+          renderSidebar();
+          panel.querySelector('details:last-child input[type=text]')?.focus();
+        });
+      }
+      const names = new Set();
+      const duplicates = manifest.parts.filter((part) => {
+        const name = partName(part).toLowerCase();
+        if (names.has(name)) return true;
+        names.add(name);
+        return false;
+      });
+      if (duplicates.length) {
+        el(
+          panel,
+          'p',
+          'hint',
+          Drupal.t(
+            'These parts share a name within a group. Choose a file to give it a distinct display name.',
+          ),
+        );
+        duplicates.forEach((part) => {
+          button(panel, part.file, () => {
+            selected = part.file;
+            currentTab = 'style';
+            renderSidebar();
+            panel.querySelector('input[type=text]')?.focus();
+          });
+        });
+      }
+      if (!manifest.controls.views || !manifest.controls.notes) {
+        el(
+          panel,
+          'p',
+          'hint',
+          Drupal.t(
+            'Some visitor controls are off. Check Viewer before sharing your views and annotations.',
+          ),
+        );
+      }
+      if (
+        manifest.views.length &&
+        manifest.notes.length &&
+        !duplicates.length
+      ) {
+        el(
+          panel,
+          'p',
+          'hint',
+          Drupal.t(
+            'Your scene has saved views, annotations and distinct part names. Check the text alternative for details visitors need without the model.',
+          ),
+        );
       }
     }
 
@@ -986,6 +1151,7 @@
       (manifest.controls.notes && manifest.notes.length)
     )
       tab('extras', Drupal.t('Views & notes'), extrasPanel);
+    if (edit) tab('suggestions', Drupal.t('Suggestions'), suggestionsPanel);
     if (edit) tab('settings', Drupal.t('Viewer'), settingsPanel);
     if (!tabs.size) {
       aside.remove();

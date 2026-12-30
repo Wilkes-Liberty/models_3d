@@ -19,14 +19,14 @@ content:
     settings:
       size: 60
       placeholder: ''
-    third_party_settings: {  }
+    third_party_settings: {}
   field_model_file:
     type: models_3d_upload
     weight: 1
     region: content
     settings:
       progress_indicator: throbber
-    third_party_settings: {  }
+    third_party_settings: {}
 hidden:
   status: true
   created: true
