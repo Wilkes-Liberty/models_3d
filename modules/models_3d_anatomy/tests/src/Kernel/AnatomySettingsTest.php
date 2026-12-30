@@ -38,6 +38,7 @@ final class AnatomySettingsTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->installEntitySchema('media');
     $this->installConfig(['system', 'user', 'models_3d_anatomy']);
     $this->container->get('router.builder')->rebuild();
   }
@@ -109,6 +110,8 @@ final class AnatomySettingsTest extends KernelTestBase {
     $data = ReviewedInventory::data();
     $entry = ReviewedInventory::entry($data);
     $entry['generation'] = TRUE;
+    // A missing supplement may be imported later with the same UUID.
+    $entry['supplement'] = '57cb6cd1-082c-4849-8aa7-3ff2ede96435';
     $this->config('models_3d_anatomy.settings')->set('profiles', [$entry])->save();
     $profiles = Packages::profiles();
     $files = ReviewedInventory::hashes($data);
@@ -125,6 +128,7 @@ final class AnatomySettingsTest extends KernelTestBase {
     $options = $interaction['#options'];
     $this->assertSame('models_3d_anatomy', $interaction['#theme']);
     $this->assertSame(0, $interaction['#cache']['max-age']);
+    $this->assertContains('media_list', $interaction['#cache']['tags']);
     $this->assertContains('user.permissions', $interaction['#cache']['contexts']);
     $this->assertSame('/models-3d/scene/12/' . $record['digest'] . '/0', $options['paths']['part-1.obj']);
     $this->assertCount(31, $options['paths']);

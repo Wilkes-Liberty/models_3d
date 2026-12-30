@@ -48,6 +48,32 @@ Media update access, **Export 3D scene packages** and **Download original
 3D source archives**. Withdrawing a profile removes its controls and
 keeps the standard scene. To withdraw the content, unpublish the Media.
 
+## Try the viewer with sample shapes
+
+You can practice the approval and placement steps without real model
+files or a generation service. On a workstation with PHP CLI, ZIP and
+mbstring, open the `modules/models_3d_anatomy` directory and run the
+[offline example generator](tests/fixtures/create-example.php). Choose
+a new output directory outside the web root.
+
+```sh
+php tests/fixtures/create-example.php "$HOME/3d-practice"
+```
+
+On a test site, follow steps 1–3 above. In step 4 approve `shapes.json`
+and compare the displayed digest with the one printed by the command.
+In step 5 upload the matching `shapes.zip` unchanged. Expect 30 parts
+and the **Practice with geometric shapes** profile. For a text alternative,
+try “A diamond-shaped shell surrounds six smaller shapes in two columns.”
+Save and place the scene as in step 6.
+
+Choose **Upper airway** and **Inspect the six parts**. Select **Review
+model**, then increase **Face transparency** to see the shapes inside
+the shell. Return to **Upper airway**, select **Edit upper airway** and
+try moving a point and undoing the change. The four outer shells each
+have five shape variations. The labels demonstrate the controls and have
+no anatomical meaning in this example. Leave generation off for this scene.
+
 ## Explore and edit
 
 Drag to turn the model, scroll to zoom or use the camera buttons.

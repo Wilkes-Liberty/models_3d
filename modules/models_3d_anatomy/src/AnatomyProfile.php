@@ -7,6 +7,7 @@ namespace Drupal\models_3d_anatomy;
 use Drupal\Core\Entity\EntityRepositoryInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Url;
 use Drupal\media\MediaInterface;
 use Drupal\models_3d\ModelMedia;
@@ -106,11 +107,14 @@ final class AnatomyProfile {
   /**
    * Matches an independently published supplement by content, not name alone.
    */
-  public function supplement(?MediaInterface $media): array {
+  public function supplement(?MediaInterface $media, ?CacheableMetadata $cache = NULL): array {
     $detail = $this->data['detail'];
-    if (!$this->account || !$detail || !$media || $media->bundle() !== 'model_scene'
-      || !$media->access('view') || !$media->isPublished()
-      || !ModelMedia::inspect($media, $this->account, ['zip'])['access']->isAllowed()
+    if (!$this->account || !$detail) {
+      return [];
+    }
+    $access = ModelMedia::inspect($media, $this->account, ['zip'])['access'];
+    $cache?->addCacheableDependency($access);
+    if (!$media || $media->bundle() !== 'model_scene' || !$access->isAllowed()
       || !($record = Packages::record($media)) || count($record['files']) !== count($detail)) {
       return [];
     }
@@ -137,11 +141,15 @@ final class AnatomyProfile {
       return [];
     }
     $data = $this->data;
+    $cache = (new CacheableMetadata())
+      ->setCacheMaxAge(0)
+      ->addCacheContexts(['user.permissions'])
+      ->addCacheTags(['config:models_3d_anatomy.settings', 'config:models_3d_generation.settings']);
     $parts = ['low' => $data['parts']];
     $sizes = array_map(static fn(array $file) => $file['size'], $data['files']);
     if ($this->repository && is_string($uuid = $this->entry['supplement'] ?? NULL) && $uuid !== '') {
       $media = ModelMedia::load($this->repository, $uuid);
-      if ($detail = $this->supplement($media)) {
+      if ($detail = $this->supplement($media, $cache)) {
         $urls += $detail;
         foreach ($data['detail'] as $index => $file) {
           $sizes['detail:' . $index] = $file['size'];
@@ -161,7 +169,7 @@ final class AnatomyProfile {
     if (($this->entry['generation'] ?? FALSE) === TRUE && $this->modules?->moduleExists('models_3d_generation')) {
       $routes = GenerationBridge::routes();
     }
-    return [
+    $build = [
       '#theme' => 'models_3d_anatomy',
       '#options' => [
         'paths' => $paths,
@@ -181,12 +189,9 @@ final class AnatomyProfile {
         'age' => 20,
       ],
       '#attached' => ['library' => ['models_3d_anatomy/anatomy']],
-      '#cache' => [
-        'max-age' => 0,
-        'contexts' => ['user.permissions'],
-        'tags' => ['config:models_3d_anatomy.settings', 'config:models_3d_generation.settings'],
-      ],
     ];
+    $cache->applyTo($build);
+    return $build;
   }
 
 }
