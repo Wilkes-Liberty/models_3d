@@ -12,6 +12,9 @@ and renders supported geometry.
 For a complete application with its own scripts and navigation, see the
 [interactive application guide](https://git.drupalcode.org/project/visualizations/-/blob/1.x/modules/visualizations_app/README.md).
 
+The GLB and glTF viewer now exposes a named group to assistive technology
+while keeping its image and keyboard instructions available.
+
 After upgrading, run Drupal database updates,
 [rebuild the local viewer files](README.md#install) and clear caches. Deploy the decoder files and
 license notices with the bundles. Check **Configuration → Media → 3D Models**

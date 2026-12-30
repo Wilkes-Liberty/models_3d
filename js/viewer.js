@@ -169,6 +169,8 @@
         panel.insertBefore(canvas, start);
         let render;
         if (engine === 'google') {
+          // Name the focusable host while keeping its image and live region.
+          canvas.setAttribute('role', 'group');
           render = await googleView(
             canvas,
             source,
