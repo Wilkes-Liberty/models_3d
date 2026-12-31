@@ -30,9 +30,7 @@ function scene(parts) {
     controls: { views: true, parts: true, cutaway: true, notes: true },
   };
 }
-test('Scene framing, saved views and undo survive extreme transforms', async ({
-  page: p,
-}) => {
+async function setup(p, interactions = false) {
   const errors = [];
   await p.setViewportSize({ width: 1120, height: 890 });
   p.on('pageerror', (e) => errors.push(e.message));
@@ -46,15 +44,27 @@ test('Scene framing, saved views and undo survive extreme transforms', async ({
       return r.fulfill({
         contentType: 'text/html',
         body: `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><link rel="stylesheet" href="/scene.css"><body>
-        <form><input type="hidden" name="scene_manifest"><div class="models-3d-scene"></div></form>
+        <form><textarea name="scene_description" aria-label="Text alternative"></textarea><input type="hidden" name="scene_manifest"><div class="models-3d-scene"></div></form>
         <script>
         const Drupal={behaviors:{},t:(s,args={})=>Object.entries(args).reduce((a,[k,v])=>a.replaceAll(k,v),s)}, once=(name,els)=>els; once.remove=once;
         const orig = HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext=function(name,opts) {
            return orig.call(this,name,{...opts,preserveDrawingBuffer:true});
         };
-        </script><script src="/model-bytes.js"></script><script src="/scene.js"></script></body></html>`,
+        </script><script src="/model-bytes.js"></script><script src="/scene.js"></script>
+        ${interactions ? '<script src="/tools/geometry.js"></script><script src="/tools/interactions.js"></script><link rel="stylesheet" href="/tools/interactions.css">' : ''}</body></html>`,
       });
+    if (u.pathname.startsWith('/tools/')) {
+      const folder = u.pathname.endsWith('.css') ? 'css' : 'js';
+      return r.fulfill({
+        path:
+          sceneDir +
+          '/../models_3d_interactions/' +
+          folder +
+          '/' +
+          u.pathname.split('/').at(-1),
+      });
+    }
     if (u.pathname === '/scene.css')
       return r.fulfill({ path: sceneDir + '/css/scene.css' });
     if (u.pathname === '/model-bytes.js')
@@ -66,18 +76,46 @@ test('Scene framing, saved views and undo survive extreme transforms', async ({
         path: vendorDir + '/' + u.pathname.split('/').at(-1),
         contentType: 'text/javascript',
       });
+    if (u.pathname.endsWith('.stl')) {
+      const faces = [
+        [0, 2, 1],
+        [0, 1, 3],
+        [1, 2, 3],
+        [2, 0, 3],
+      ];
+      const corners = ['0 0 0', '2 0 0', '0 2 0', '0 0 2'];
+      const triangles = faces.map((face) =>
+        [
+          'facet normal 0 0 1',
+          'outer loop',
+          ...face.map((n) => 'vertex ' + corners[n]),
+          'endloop',
+          'endfacet',
+        ].join('\n'),
+      );
+      return r.fulfill({
+        body: ['solid bracket', ...triangles, 'endsolid bracket'].join('\n'),
+        contentType: 'model/stl',
+      });
+    }
     if (u.pathname.endsWith('.obj'))
       return r.fulfill({ body: obj, contentType: 'text/plain' });
     errors.push(u.pathname);
     return r.abort();
   });
   const btn = (name) => p.getByRole('button', { name, exact: true });
-  const show = async (manifest, edit = true) => {
+  const show = async (manifest, edit = true, review = null) => {
     const config = {
       manifest,
       edit,
+      review,
       vendor: '/vendor/',
-      profiles: { standard: 'Default' },
+      profiles: {
+        standard: 'Default',
+        ...(interactions
+          ? { interactions: 'Guided exploration and shape editing' }
+          : {}),
+      },
       urls: Object.fromEntries(
         manifest.parts.map((x) => [x.file, '/part/' + x.file]),
       ),
@@ -118,6 +156,12 @@ test('Scene framing, saved views and undo survive extreme transforms', async ({
         }
       return { w, h, x0, x1, y0, y1, n };
     });
+  return { errors, btn, show, pixels };
+}
+test('Scene framing, saved views and undo survive extreme transforms', async ({
+  page: p,
+}) => {
+  const { errors, btn, show, pixels } = await setup(p);
   const centered = async (tag) => {
     const d = await pixels();
     console.log(tag, JSON.stringify(d));
@@ -221,5 +265,190 @@ test('Scene framing, saved views and undo survive extreme transforms', async ({
   await p.waitForFunction(() => document.querySelector('canvas').width < 320);
   const narrow = await centered('Narrow viewport');
   assert.ok(narrow.w <= 320);
+  assert.deepEqual(errors, []);
+});
+
+test('A sculpture can be toured and reshaped without a composite profile', async ({
+  page: p,
+}) => {
+  const { errors, btn, show } = await setup(p, true);
+  const model = scene([part('Sculpture', [0, 0, 0], 1)]);
+  model.views = [
+    { label: 'Front', x: 0, y: 0, zoom: 1, pan: [0, 0] },
+    { label: 'Side', x: 0, y: 1.57, zoom: 1, pan: [0, 0] },
+  ];
+  model.notes = [{ label: 'Inspect the edge', part: 'Sculpture.obj' }];
+  await show(model, false);
+  assert.equal(await btn('Reshape').count(), 0);
+  model.profile = 'interactions';
+  await show(model, false);
+  await btn('Guided tour').click();
+  await btn('Next step').click();
+  await p.getByText('Side', { exact: true }).waitFor();
+  await btn('Next step').click();
+  await p
+    .locator('.msc-panel')
+    .getByText('Inspect the edge', { exact: true })
+    .waitFor();
+  await btn('Reshape').click();
+  const point = p.getByRole('combobox', { name: 'Control point', exact: true });
+  await point.selectOption('6');
+  const x = p.getByRole('slider', { name: 'Move X', exact: true });
+  await p.getByText('Whole part settings').click();
+  assert.equal(await p.getByRole('slider', { name: 'Size' }).count(), 0);
+  await p.getByText('Whole part settings').click();
+  const canvas = p.locator('canvas');
+  const before = await canvas.screenshot();
+  await x.press('ArrowLeft');
+  await x.press('Tab');
+  await btn('Undo edit').waitFor();
+  const after = await canvas.screenshot();
+  assert.notDeepEqual(after, before);
+  await btn('Undo edit').click();
+  assert.deepEqual(await canvas.screenshot(), before);
+  await btn('Redo edit').click();
+  assert.deepEqual(await canvas.screenshot(), after);
+  await btn('Reset part').click();
+  assert.equal(await x.inputValue(), '0');
+  await p.setViewportSize({ width: 730, height: 900 });
+  const stage = p.locator('.msc-stage');
+  const panel = p.locator('.msc-panel');
+  const view = await stage.boundingBox();
+  assert.ok((await panel.boundingBox()).y < view.y + view.height);
+  await p.setViewportSize({ width: 320, height: 760 });
+  assert.ok(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  );
+  const toggle = btn('View controls');
+  assert.ok(await toggle.isVisible());
+  assert.equal(await btn('Zoom in').isVisible(), false);
+  await toggle.click();
+  assert.ok(await btn('Zoom in').isVisible());
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  const small = await stage.boundingBox();
+  assert.ok((await panel.boundingBox()).y - small.y < 520);
+  await show(model, false);
+  await btn('Reshape').click();
+  assert.equal(await x.inputValue(), '0');
+  assert.ok(await btn('Undo edit').isDisabled());
+  assert.deepEqual(errors, []);
+});
+
+test('A fixed exhibit permits edits only to visible parts', async ({
+  page: p,
+}) => {
+  const { errors, btn, show } = await setup(p, true);
+  const model = scene([
+    part('Frame', [0, 0, 0], 1),
+    part('Glass', [2, 0, 0], 1),
+    part('Spare', [4, 0, 0], 1, false),
+    part('Insert', [6, 0, 0], 1, true, 0),
+  ]);
+  model.profile = 'interactions';
+  model.controls.parts = false;
+  model.controls.notes = false;
+  model.notes = [{ label: 'Inside', part: 'Spare.obj' }];
+  await show(model, false);
+  assert.equal(await btn('Parts').count(), 0);
+  assert.equal(await btn('Guided tour').count(), 0);
+  assert.equal(await btn('Reshape').count(), 1);
+  await btn('Reshape').click();
+  const options = p
+    .getByRole('combobox', { name: 'Part to reshape' })
+    .locator('option');
+  assert.deepEqual(await options.allTextContents(), [
+    'Parts / Frame',
+    'Parts / Glass',
+  ]);
+  assert.deepEqual(errors, []);
+});
+
+test('Try a two-part STL assembly, drag a corner and leave the saved scene intact', async ({
+  page: p,
+}) => {
+  const { show, btn, errors } = await setup(p, true);
+  const base = { ...part('Base', [-2, 0, 0], 1), file: 'base.stl' };
+  const lid = { ...part('Lid', [1, 0, 0], 1), file: 'lid.stl' };
+  const assembly = scene([base, lid]);
+  await show(assembly);
+  await btn('Viewer').click();
+  await p
+    .getByRole('combobox', { name: 'Interaction profile' })
+    .selectOption('interactions');
+  const field = p.locator('[name=scene_manifest]');
+  const saved = await field.inputValue();
+  assert.equal(JSON.parse(saved).profile, 'interactions');
+  await btn('Try visitor tools').click();
+  const preview = p.getByRole('dialog', { name: 'Visitor preview' });
+  await preview.getByRole('button', { name: 'Reshape' }).click();
+  assert.equal(await btn('Guided tour').count(), 0);
+  const selector = preview.getByRole('combobox', { name: 'Part to reshape' });
+  const slider = preview.getByRole('slider', { name: 'Move X', exact: true });
+  await preview.getByText('Whole part settings').click();
+  await preview.getByRole('slider', { name: 'Size' }).waitFor();
+  await preview.getByText('Whole part settings').click();
+  const handle = preview.locator('.msc-handle');
+  await handle.scrollIntoViewIfNeeded();
+  const rect = await handle.boundingBox();
+  await p.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(
+    rect.x + rect.width / 2 + 32,
+    rect.y + rect.height / 2 - 20,
+    { steps: 5 },
+  );
+  await p.mouse.up();
+  assert.notEqual(await slider.inputValue(), '0');
+  const shifted = await slider.inputValue();
+  await selector.selectOption('lid.stl');
+  assert.equal(await slider.inputValue(), '0');
+  await preview.getByText('Whole part settings').click();
+  await preview.getByRole('slider', { name: 'Turn Z' }).press('ArrowRight');
+  await selector.selectOption('base.stl');
+  assert.equal(await slider.inputValue(), shifted);
+  await btn('Close preview').click();
+  await p.locator('dialog').waitFor({ state: 'detached' });
+  assert.equal(await field.inputValue(), saved);
+  assert.equal(await p.locator('canvas').count(), 1);
+  await btn('Undo').click();
+  assert.equal(JSON.parse(await field.inputValue()).profile, 'standard');
+  assert.deepEqual(errors, []);
+});
+
+test('Pre-save checks distinguish source problems and reversible improvements', async ({
+  page: p,
+}) => {
+  const { show, btn, errors } = await setup(p, true);
+  const m = scene([part('West', [0, 0, 0], 1), part('East', [2, 0, 0], 1)]);
+  m.controls.views = false;
+  const hidden = p.locator('[name=scene_manifest]');
+  await show(m, true, { empty: 1, materials: 2, textures: 3 });
+  const before = await hidden.inputValue();
+  const checks = p.locator('.msc-checks');
+  assert.equal(await btn('Review scene').count(), 1);
+  assert.match(await checks.innerText(), /text alternative/i);
+  await btn('Review scene').click();
+  const panel = p.locator('.msc-panel');
+  assert.match(await panel.innerText(), /Empty files: 1/);
+  assert.match(await panel.innerText(), /Missing material references: 2/);
+  assert.match(await panel.innerText(), /Missing texture references: 3/);
+  assert.match(await panel.innerText(), /new inventory and approval/);
+  await btn('Add text alternative').click();
+  const description = p.getByRole('textbox', { name: 'Text alternative' });
+  assert.ok(await description.evaluate((el) => el === document.activeElement));
+  await description.fill('Two supports hold the bridge.');
+  assert.doesNotMatch(await checks.innerText(), /text alternative/i);
+  assert.equal(await hidden.inputValue(), before);
+  await btn('Add front, side and top views').click();
+  await btn('Show saved views').click();
+  assert.ok(JSON.parse(await hidden.inputValue()).controls.views);
+  await btn('Use guided exploration').click();
+  assert.equal(JSON.parse(await hidden.inputValue()).profile, 'interactions');
+  for (let j = 0; j < 3; j++) await btn('Undo').click();
+  assert.equal(await hidden.inputValue(), before);
+  assert.equal(await description.inputValue(), 'Two supports hold the bridge.');
+  await show(m, false);
+  assert.equal(await checks.count(), 0);
   assert.deepEqual(errors, []);
 });

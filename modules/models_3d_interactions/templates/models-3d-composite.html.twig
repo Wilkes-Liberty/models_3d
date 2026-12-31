@@ -1,0 +1,549 @@
+{% macro camera(editor) %}
+  <div class="cmp-toolbar" role="group" aria-label="{{ 'Camera controls'|t }}">
+    {% set groups = [
+      {
+        name: 'Rotate'|t,
+        actions: {
+          left: ['←', 'Rotate left'|t],
+          right: ['→', 'Rotate right'|t],
+          up: ['↑', 'Rotate up'|t],
+          down: ['↓', 'Rotate down'|t],
+        },
+      },
+      {
+        name: 'Zoom'|t,
+        actions: {
+          in: ['+', 'Zoom in'|t],
+          out: ['−', 'Zoom out'|t],
+        },
+      },
+    ] %}
+    {% for group in groups %}
+      <div>
+        <span aria-hidden="true">{{ group.name }}</span>
+        {% for action, control in group.actions %}
+          <button type="button" data-camera="{{ action }}" class="composite-button composite-button--outline" aria-label="{{ control[1] }}" title="{{ control[1] }}">{{ control[0] }}</button>
+        {% endfor %}
+      </div>
+    {% endfor %}
+    {% if editor %}
+      <button class="composite-button composite-button--unstyled" type="button" data-part="cmp-ffd-reset">{{ 'Reset view'|t }}</button>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% set generation_enabled = not options.preview and options.routes is not empty %}
+<div class="models-3d-composite" data-options="{{ options|json_encode|escape('html_attr') }}">
+  <div class="cmp-heading">
+    <h2>{{ options.title }}</h2>
+    <p role="status" data-part="cmp-status"></p>
+  </div>
+  <p class="cmp-intro">{{ options.text.intro|default('Inspect the model, adjust the base and reshape individual parts with a grid.'|t) }}</p>
+  <button type="button" data-part="launch" class="composite-button" hidden>{{ options.text.launch|default('Launch interactive model'|t) }}</button>
+  {% if options.preview %}
+    <p class="composite-hint">{{ 'This preview uses a temporary copy. Changes disappear when you close it. Remote generation and downloads are unavailable in preview.'|t }}</p>
+  {% endif %}
+  {% if options.notes %}
+    <details class="composite-source">
+      <summary>{{ 'About the original files'|t }}</summary>
+      <p>{{ options.notes }}</p>
+    </details>
+  {% endif %}
+  <noscript>
+    <p>{{ 'The interactive controls require JavaScript and WebGL.'|t }}</p>
+  </noscript>
+
+  <details data-part="cmp-instructions" class="cmp-options" hidden>
+    <summary>{{ 'How to use this model'|t }}</summary>
+    <ol>
+      <li>{{ options.text.choose|default('Choose a base in Model options. Use the view controls to look around without dragging.'|t) }}</li>
+      <li>{{ options.text.inspect|default('Open Parts to inspect the original shape or edit individual parts.'|t) }}</li>
+      {% if generation_enabled %}
+        <li>{{ options.text.generate|default('Open Generate to enter measurements and review download options.'|t) }}</li>
+      {% else %}
+        <li>{{ 'Open Review to check the model you selected.'|t }}</li>
+      {% endif %}
+    </ol>
+    <p>{{ 'Use the left and right arrow keys on the tabs to switch sections. Use Tab to reach the controls in each section.'|t }}</p>
+  </details>
+
+  <div data-part="cmp-alert" class="composite-alert composite-alert--error" role="alert" hidden>
+    <div>
+      <p>{{ 'Model error'|t }}</p>
+      <p class="composite-alert__text">{{ 'Error'|t }}</p>
+    </div>
+  </div>
+
+  {% if generation_enabled %}
+    <div data-part="cmp-progress-panel" hidden>
+      <label class="composite-label" data-for="cmp-progress">{{ 'Generation progress'|t }}</label>
+      <progress data-part="cmp-progress" max="100" value="0">0%</progress>
+      <button type="button" data-part="cmp-stop" class="composite-button composite-button--outline">{{ 'Stop waiting'|t }}</button>
+      <div data-part="cmp-progress-text" role="status" class="composite-hint">{{ 'Not started'|t }}</div>
+    </div>
+  {% endif %}
+
+  <div data-part="cmp-model-app" hidden>
+    <div class="composite-row composite-panels">
+      <div class="cmp-stage">
+        <div
+          data-part="cmp-viewer"
+          tabindex="-1"
+          class="cmp-viewport"
+          role="img"
+          aria-label="{{ options.text.viewer|default('Interactive 3D model. Adjust the model using the following controls.'|t) }}"
+        ></div>
+        {{ _self.camera(false) }}
+        <div data-part="cmp-gestures-off" class="cmp-gestures-off" hidden>
+          <span>{{ 'Mouse and touch controls are off.'|t }}</span>
+          <button type="button" data-part="cmp-enable-gestures" class="composite-button">{{ 'Enable drag and zoom'|t }}</button>
+        </div>
+
+        <details class="cmp-options">
+          <summary>{{ 'View controls and cutaway'|t }}</summary>
+          <p class="composite-hint">{{ 'Drag to rotate and scroll over the model to zoom. Turn on Autorotate to spin the model automatically.'|t }}</p>
+          <div class="cmp-playback">
+            <div>
+              <button
+                data-part="cmp-autorotate"
+                class="composite-button composite-button--outline"
+                type="button"
+                aria-pressed="false"
+              >
+                {{ 'Autorotate'|t }}
+              </button>
+            </div>
+            <div>
+              <button
+                data-part="cmp-orbit"
+                class="composite-button composite-button--outline"
+                type="button"
+                aria-pressed="true"
+              >
+                {{ 'Drag and zoom'|t }}
+              </button>
+            </div>
+            <div>
+              <label class="composite-label" data-for="cmp-transparency"
+                >{{ options.text.transparency|default('Base transparency'|t) }} <span data-part="cmp-transparency-value">0%</span></label
+              >
+              <input data-part="cmp-transparency" data-aria-describedby="cmp-transparency-help" class="composite-range" type="range" min="0" max="100" value="0" />
+            </div>
+          </div>
+          <p class="composite-hint" data-part="cmp-transparency-help">{{ options.text.transparencyHelp|default('Increase transparency to see parts through the base.'|t) }}</p>
+          <p class="composite-hint" data-part="cmp-cut-help">{{ 'Slice through the preview to see inside. This only changes the view.'|t }}</p>
+          <label class="composite-label" data-for="cmp-axis">{{ 'Cut direction'|t }}</label>
+          <select class="composite-select" data-part="cmp-axis" data-aria-describedby="cmp-cut-help">
+            <option value="">{{ 'Full view'|t }}</option>
+            <option value="x">{{ 'Side to side (X)'|t }}</option>
+            <option value="y">{{ 'Top to bottom (Y)'|t }}</option>
+            <option value="z">{{ 'Front to back (Z)'|t }}</option>
+          </select>
+          <label class="composite-label" data-for="cmp-depth">{{ 'Cut depth'|t }} <span data-part="cmp-depth-value">50%</span></label>
+          <input class="composite-range" data-part="cmp-depth" data-aria-describedby="cmp-cut-help" type="range" min="1" max="99" value="50" disabled />
+        </details>
+        <button data-part="cmp-reset-model" class="composite-button composite-button--unstyled" type="button" hidden>
+          {{ options.text.clear|default('Clear part selection'|t) }}
+        </button>
+      </div>
+
+      <div>
+        <div class="cmp-settings">
+          <div
+            role="tablist"
+            aria-label="{{ 'Model sections'|t }}"
+          >
+            <button
+              data-part="cmp-tab-model"
+              class="composite-button composite-button--unstyled"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              data-aria-controls="cmp-panel-model"
+            >
+              {{ 'Model options'|t }}
+            </button>
+            <button
+              data-part="cmp-tab-parts"
+              class="composite-button composite-button--unstyled"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-aria-controls="cmp-panel-parts"
+            >
+              {{ options.text.parts|default('Parts'|t) }}
+            </button>
+            <button
+              data-part="cmp-tab-result"
+              class="composite-button composite-button--unstyled"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-aria-controls="cmp-panel-result"
+            >
+              {{ generation_enabled ? options.text.generation|default('Generate'|t) : 'Review'|t }}
+            </button>
+          </div>
+
+          <div
+            data-part="cmp-panel-model"
+            role="tabpanel"
+            data-aria-labelledby="cmp-tab-model"
+          >
+            <label class="composite-label" data-for="cmp-base-model">{{ 'Base model'|t }}</label>
+            <p class="composite-hint" data-part="cmp-base-help">{{ options.text.baseHelp|default('Choose a base for the preview.'|t) }}</p>
+            <select data-part="cmp-base-model" data-aria-describedby="cmp-base-help" class="composite-select">
+              {% for variant in options.variants %}
+                <option value="{{ loop.index0 }}">{{ variant.label }}</option>
+              {% endfor %}
+            </select>
+
+            {% if options.morphs %}
+              <fieldset>
+                <legend>{{ 'Shape controls'|t }}</legend>
+                {% set has_blend = false %}
+                {% for control in options.morphs %}
+                  {% if control.blend %}
+                    {% set has_blend = true %}
+                  {% endif %}
+                {% endfor %}
+                {% if has_blend %}
+                  <strong>{{ options.text.blend|default('Blend (%)'|t) }}</strong>
+                  <p class="composite-hint" data-part="cmp-percent-help">{{ options.text.blendHelp|default('Adjust the mix. The combined values can total up to 100%.'|t) }}</p>
+                  <p data-part="cmp-remaining" class="cmp-remaining" role="status"></p>
+                {% endif %}
+                {% for control in options.morphs %}
+                  {% set key = 'cmp-morph-' ~ loop.index0 %}
+                  <label class="composite-label" data-for="{{ key }}">{{ control.label }}{% if control.unit %} ({{ control.unit }}){% endif %}</label>
+                  {% if not control.blend %}
+                    <p class="composite-hint" data-part="{{ key }}-help">{{ 'Choose a value from @min to @max.'|t({'@min': control.min, '@max': control.max}) }}</p>
+                  {% endif %}
+                  <div class="composite-row composite-pair">
+                    <div>
+                      <input
+                        data-part="{{ key }}"
+                        class="composite-range"
+                        data-morph-index="{{ loop.index0 }}"
+                        type="range"
+                        min="{{ control.min }}"
+                        max="{{ control.max }}"
+                        value="{{ control.initial }}"
+                        data-aria-describedby="{{ control.blend ? 'cmp-percent-help' : key ~ '-help' }}"
+                      />
+                    </div>
+                    <div>
+                      <input
+                        class="composite-input"
+                        type="number"
+                        min="{{ control.min }}"
+                        max="{{ control.max }}"
+                        value="{{ control.initial }}"
+                        data-aria-describedby="{{ control.blend ? 'cmp-percent-help' : key ~ '-help' }}"
+                        aria-label="{{ '@control numeric value'|t({'@control': control.label}) }}"
+                      />
+                    </div>
+                  </div>
+                {% endfor %}
+              </fieldset>
+            {% endif %}
+          </div>
+
+          <div
+            data-part="cmp-panel-parts"
+            role="tabpanel"
+            data-aria-labelledby="cmp-tab-parts"
+            hidden
+          >
+            <div data-part="cmp-parts-options">
+              <h3>{{ options.text.heading|default('Editable parts'|t) }}</h3>
+              <p>{{ options.text.partsHelp|default('Inspect the assembled parts or edit an individual part.'|t) }}</p>
+              <div{% if not options.extra %} hidden{% endif %}>
+                <label class="composite-label" data-for="cmp-resolution">{{ options.text.resolution|default('Part source'|t) }}</label>
+                <select class="composite-select" data-part="cmp-resolution" data-aria-describedby="cmp-resolution-help">
+                  <option value="low" selected>{{ 'Original parts'|t }}</option>
+                  {% if options.extra %}<option value="high">{{ 'Additional high-resolution parts'|t }}</option>{% endif %}
+                </select>
+                <p class="composite-hint" data-part="cmp-resolution-help">{{ 'The site provides the high-resolution parts separately. Switching sets keeps the original files intact.'|t }}</p>
+              </div>
+              <button data-part="cmp-use-default-parts" class="composite-button" type="button">
+                {{ options.text.preview|default('Inspect parts'|t) }}
+              </button>
+              <div data-part="cmp-parts-review" hidden>
+                <p data-part="cmp-parts-summary"></p>
+                <button data-part="cmp-continue" class="composite-button" type="button">
+                  {{ generation_enabled ? options.text.continue|default('Continue to generation'|t) : 'Review model'|t }}
+                </button>
+              </div>
+              <h3>{{ 'Custom shape'|t }}</h3>
+              <p>{{ options.text.shapeHelp|default('Choose a part and move points on a grid to reshape it. This is called free-form deformation (FFD).'|t) }}</p>
+              <svg role="img" aria-label="{{ 'Moving a grid point changes the shape inside the grid.'|t }}" width="210" height="80" viewBox="0 0 210 80" class="composite-block">
+                <g fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M5 5H75V75H5Z M5 40H75 M40 5V75 M135 5H205V75H135Z M135 40L188 29L205 40 M170 5L188 29L170 75"/>
+                  <path d="M91 40H119 M110 31L119 40L110 49" stroke-width="3"/>
+                </g>
+                <g fill="#005ea2" fill-opacity=".15" stroke="#005ea2" stroke-width="2">
+                  <circle cx="40" cy="40" r="24"/>
+                  <path d="M146 40Q148 14 188 13Q207 17 196 42Q178 71 156 63Q146 59 146 40Z"/>
+                </g>
+                <g fill="#005ea2"><circle cx="40" cy="40" r="5"/><circle cx="188" cy="29" r="5"/></g>
+              </svg>
+              <button data-part="cmp-use-ffd" class="composite-button composite-button--outline" type="button">{{ options.text.edit|default('Edit parts'|t) }}</button>
+              <button data-part="cmp-back-model" class="composite-button composite-button--unstyled" type="button">{{ 'Back to model options'|t }}</button>
+            </div>
+          </div>
+
+          <div
+            data-part="cmp-panel-result"
+            role="tabpanel"
+            data-aria-labelledby="cmp-tab-result"
+            hidden
+          >
+            <div data-part="cmp-result-options">
+              <button type="button" class="composite-button composite-button--unstyled" data-part="cmp-back-parts">
+                {{ options.text.back|default('Back to parts'|t) }}
+              </button>
+              {% if generation_enabled %}
+                <p class="composite-hint">{{ 'Use example measurements. Choosing Preview or Download sends the height and weight through this site to the configured service. Reviewing the values sends nothing.'|t }}</p>
+                <fieldset>
+                  <legend>{{ 'Height'|t }}</legend>
+                  <p class="composite-hint" data-part="cmp-height-help">{{ 'Select the unit first. For 5 feet 6 inches, choose Feet and enter 5.5.'|t }}</p>
+                  <div class="composite-row composite-pair">
+                    <div>
+                      <input
+                        class="composite-input"
+                        aria-label="{{ 'Height'|t }}" data-aria-describedby="cmp-height-help"
+                        data-part="cmp-height"
+                        autocomplete="off"
+                        type="number"
+                        min="0.5"
+                        step="any"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <div>
+                        <input
+                          data-part="cmp-meter"
+                          type="radio"
+                          data-unit="height-unit"
+                          value="m"
+                        />
+                        <label data-for="cmp-meter">{{ 'Meters'|t }}</label>
+                      </div>
+                      <div>
+                        <input
+                          data-part="cmp-feet"
+                          type="radio"
+                          data-unit="height-unit"
+                          value="ft"
+                          checked
+                        />
+                        <label data-for="cmp-feet">{{ 'Feet'|t }}</label>
+                      </div>
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset>
+                  <legend>{{ 'Weight'|t }}</legend>
+                  <p class="composite-hint" data-part="cmp-weight-help">{{ 'Choose Pounds or Kilograms and enter the weight in that unit.'|t }}</p>
+                  <div class="composite-row composite-pair">
+                    <div>
+                      <input
+                        class="composite-input"
+                        aria-label="{{ 'Weight'|t }}" data-aria-describedby="cmp-weight-help"
+                        data-part="cmp-weight"
+                        autocomplete="off"
+                        type="number"
+                        min="1"
+                        step="any"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <div>
+                        <input
+                          data-part="cmp-kg"
+                          type="radio"
+                          data-unit="weight-unit"
+                          value="kg"
+                        />
+                        <label data-for="cmp-kg">{{ 'Kilograms'|t }}</label>
+                      </div>
+                      <div>
+                        <input
+                          data-part="cmp-pound"
+                          type="radio"
+                          data-unit="weight-unit"
+                          value="lb"
+                          checked
+                        />
+                        <label data-for="cmp-pound">{{ 'Pounds'|t }}</label>
+                      </div>
+                    </div>
+                  </div>
+                </fieldset>
+              {% else %}
+                <p data-part="cmp-generation-notice" tabindex="-1" class="composite-hint">{{ 'Review your choices here. You can return to the editor to change the shape. Edits last until you leave this page.'|t }}</p>
+              {% endif %}
+
+              <fieldset>
+                <legend>{{ 'Selected model options'|t }}</legend>
+                <dl>
+                  <dt>{{ options.text.parts|default('Parts'|t) }}</dt>
+                  <dd data-part="cmp-selected-parts">{{ options.text.select|default('Choose parts'|t) }}</dd>
+                  <dt>{{ 'Base model'|t }}</dt>
+                  <dd data-part="cmp-selected-base"></dd>
+                  {% for control in options.morphs %}
+                    <dt>{{ control.label }}</dt>
+                    <dd data-part="cmp-selected-morph-{{ loop.index0 }}"></dd>
+                  {% endfor %}
+                </dl>
+              </fieldset>
+
+              {% if generation_enabled %}
+                <div
+                  data-part="cmp-form"
+                  role="group"
+                  aria-label="{{ options.text.service|default('Generate a surface'|t) }}"
+                >
+                  <button data-part="cmp-accept" class="composite-button" type="button">
+                    {{ 'Review download options'|t }}
+                  </button>
+                </div>
+              {% endif %}
+            </div>
+
+              {% if generation_enabled %}
+              <div data-part="cmp-result-results" hidden>
+                <h3 data-part="cmp-review" tabindex="-1">{{ 'Review your model'|t }}</h3>
+                <p data-part="cmp-measurements"></p>
+                <p>{{ options.text.privacy|default('Only height and weight go to the generator. Base settings stay in this browser and affect the preview only.'|t) }}</p>
+                <p data-part="cmp-contents"></p>
+                <p data-part="cmp-mesh-summary" role="status"></p>
+                <p class="composite-hint">{{ options.text.accuracy|default('Triangle counts describe surface detail. They cannot establish accuracy or suitability for 3D printing.'|t) }}</p>
+                <button data-part="cmp-save-surface" class="composite-button" type="button">
+                  {{ 'Download STL'|t }}
+                </button>
+
+                <p>{{ options.text.combinedHelp|default('Preview the assembled surfaces before downloading.'|t) }}</p>
+                <button data-part="cmp-view-surface" class="composite-button" type="button">
+                  {{ options.text.combined|default('Preview surfaces'|t) }}
+                </button>
+
+                <button
+                  data-part="cmp-result-results-back"
+                  class="composite-button composite-button--outline"
+                  type="button"
+                >
+                  {{ 'Back to height and weight'|t }}
+                </button>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div data-part="cmp-ffd-page" hidden>
+    <button data-part="cmp-ffd-back" class="composite-button composite-button--outline" type="button">
+      {{ options.text.backToParts|default('Back to part options'|t) }}
+    </button>
+    <div class="cmp-ffd-header">
+      <h2>{{ options.text.edit|default('Edit parts'|t) }}</h2>
+      <p>
+        {{ 'Choose a part, then select points in the list or hold Shift while clicking points in the viewer. Enter new coordinates and choose Move points. Apply your changes to review the model.'|t }}
+      </p>
+      <div class="composite-row composite-panels">
+        <div class="cmp-stage">
+          <div
+            data-part="cmp-ffd-mrz"
+            role="img"
+            aria-label="{{ options.text.editor|default('Shape editor'|t) }}"
+            class="cmp-ffd-viewer cmp-viewport"
+          ></div>
+          {{ _self.camera(true) }}
+          <p class="composite-hint">{{ options.text.applyHelp|default('View controls affect the display only. All parts are included when you apply changes.'|t) }}</p>
+        </div>
+        <div class="cmp-ffd-controls">
+          <h2>{{ 'Deformation controls'|t }}</h2>
+          <p data-part="cmp-editor-resolution" class="composite-hint"></p>
+          <label class="composite-label" data-for="cmp-ffd-model">{{ options.text.part|default('Part'|t) }}</label>
+          <p class="composite-hint" data-part="cmp-part-help">{{ 'Choose the part to reshape. Show it alone to see its edges more clearly.'|t }}</p>
+          <select data-part="cmp-ffd-model" data-aria-describedby="cmp-part-help" class="composite-select">
+            {% for label in options.labels %}
+              <option>{{ loop.index }} {{ label }}</option>
+            {% endfor %}
+          </select>
+          <div class="composite-checkbox">
+            <input data-part="cmp-ffd-isolate" type="checkbox" />
+            <label data-for="cmp-ffd-isolate">{{ 'Show only the selected part'|t }}</label>
+          </div>
+          <div class="composite-checkbox">
+            <input data-part="cmp-ffd-wireframe" type="checkbox" checked />
+            <label data-for="cmp-ffd-wireframe">{{ 'Show triangle edges'|t }}</label>
+          </div>
+          <div class="composite-checkbox">
+            <input data-part="cmp-ffd-base" type="checkbox" checked />
+            <label data-for="cmp-ffd-base">{{ options.text.showBase|default('Show base'|t) }}</label>
+          </div>
+          <div class="composite-checkbox">
+            <input data-part="cmp-ffd-transform" type="checkbox" checked />
+            <label data-for="cmp-ffd-transform">{{ 'Show transform controls'|t }}</label>
+          </div>
+          <label class="composite-label" data-for="cmp-ffd-divisions">{{ 'Grid divisions per side'|t }}</label>
+          <p class="composite-hint" data-part="cmp-grid-help">{{ 'More divisions give you more points for smaller, local changes.'|t }}</p>
+          <select data-part="cmp-ffd-divisions" data-aria-describedby="cmp-grid-help" class="composite-select">
+            <option>1</option>
+            <option>2</option>
+            <option>3</option>
+            <option>4</option>
+          </select>
+          <label class="composite-label" data-for="cmp-ffd-transparency">{{ options.text.transparency|default('Base transparency'|t) }}</label>
+          <input
+            data-part="cmp-ffd-transparency"
+            data-aria-describedby="cmp-editor-transparency-help"
+            class="composite-range"
+            type="range"
+            min="1"
+            max="50"
+            value="50"
+          />
+          <p class="composite-hint" data-part="cmp-editor-transparency-help">{{ options.text.baseTransparencyHelp|default('To adjust transparency, show the base and turn off Show only the selected part.'|t) }}</p>
+          <label class="composite-label" data-for="cmp-points">{{ 'Control points'|t }}</label>
+          <p class="composite-hint" data-part="cmp-point-help">{{ 'Select a point with the arrow keys. Hold Shift and use the arrows to select a range.'|t }}</p>
+          <select multiple size="4" class="composite-select" data-part="cmp-points" data-aria-describedby="cmp-point-help"></select>
+          <fieldset>
+            <legend>{{ 'Move selected points'|t }}</legend>
+            <p class="composite-hint" data-part="cmp-position-help">{{ 'Select a point to enable these fields. Change a coordinate, then choose Move points. Use Undo edit to reverse the move.'|t }}</p>
+            <label class="composite-label" data-for="cmp-x">{{ 'X position'|t }}</label
+            ><input data-part="cmp-x" data-aria-describedby="cmp-position-help" class="composite-input" type="number" step="any" /><label
+              class="composite-label"
+              data-for="cmp-y"
+              >{{ 'Y position'|t }}</label
+            ><input data-part="cmp-y" data-aria-describedby="cmp-position-help" class="composite-input" type="number" step="any" /><label
+              class="composite-label"
+              data-for="cmp-z"
+              >{{ 'Z position'|t }}</label
+            ><input data-part="cmp-z" data-aria-describedby="cmp-position-help" class="composite-input" type="number" step="any" /><button
+              type="button"
+              class="composite-button"
+              data-part="cmp-move"
+            >
+              {{ 'Move points'|t }}
+            </button>
+          </fieldset>
+          <div class="cmp-camera">
+            <button type="button" class="composite-button composite-button--outline" data-part="cmp-undo" disabled>{{ 'Undo edit'|t }}</button>
+            <button type="button" class="composite-button composite-button--outline" data-part="cmp-redo" disabled>{{ 'Redo edit'|t }}</button>
+          </div>
+          <p class="composite-hint">{{ 'Undo up to 20 moves on this part. Changing the part, grid or resolution starts a new edit history.'|t }}</p>
+          <button data-part="cmp-ffd-accept" class="composite-button" type="button">
+            {{ generation_enabled ? options.text.apply|default('Apply and continue to generation'|t) : 'Apply and review model'|t }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,26 @@
+geometry:
+  js:
+    js/geometry.js: {}
+  dependencies:
+    - core/drupal
+
+tools:
+  js:
+    js/interactions.js: {}
+  css:
+    component:
+      css/interactions.css: {}
+  dependencies:
+    - models_3d_interactions/geometry
+    - models_3d_scene/scene
+
+composite:
+  css:
+    component:
+      css/composite.css: {}
+  js:
+    js/composite.js: {}
+  dependencies:
+    - core/drupal
+    - core/once
+    - models_3d_interactions/geometry

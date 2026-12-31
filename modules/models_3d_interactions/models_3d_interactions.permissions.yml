@@ -1,0 +1,4 @@
+administer 3d interaction profiles:
+  title: 'Approve 3D interaction profiles'
+  description: 'Approve a source ZIP and its controls for use in 3D scenes. A private source ZIP can include files that the viewer cannot display.'
+  restrict access: true

@@ -1,0 +1,72 @@
+.models-3d-scene .msc-handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  cursor: move;
+  user-select: none;
+  transform: translate(-50%, -50%);
+  color: white;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--msc-primary);
+  box-shadow: 0 0 0 2px var(--msc-ink);
+  font:
+    700 1rem system-ui,
+    sans-serif;
+  inline-size: 2rem;
+  block-size: 2rem;
+  touch-action: none;
+}
+.models-3d-scene .msc-slider > span:first-child {
+  grid-area: 1 / 1;
+  padding-inline-end: 5ch;
+}
+.models-3d-scene .msc-value {
+  grid-area: 1 / 1;
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
+  color: var(--msc-primary);
+}
+.models-3d-scene .msc-dialog {
+  width: min(94vw, 80rem);
+  max-height: 94vh;
+  padding: clamp(0.5rem, 2vw, 1.5rem);
+  color: var(--msc-ink);
+  border: 1px solid var(--msc-line);
+  border-radius: 0.8rem;
+  background: white;
+  container-type: inline-size;
+}
+.models-3d-scene .msc-dialog::backdrop {
+  background: #081f2c99;
+}
+
+.models-3d-scene .msc-interactive .msc-toggle {
+  display: none;
+}
+@container (min-width: 42rem) and (max-width: 49rem) {
+  .models-3d-scene .msc-shell.msc-interactive {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+  }
+  .models-3d-scene .msc-interactive .msc-side {
+    border-top: 0;
+    border-inline-start: 1px solid var(--msc-line);
+  }
+}
+@container (width < 42rem) {
+  .models-3d-scene .msc-interactive .msc-toggle {
+    display: flex;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+  .models-3d-scene .msc-interactive .msc-toggle[aria-expanded="false"] ~ * {
+    display: none;
+  }
+  .models-3d-scene .msc-interactive:not(:fullscreen) .msc-stage {
+    height: clamp(12rem, 34vh, 19rem);
+  }
+  .models-3d-scene .msc-interactive .msc-panel {
+    max-height: clamp(13rem, 38vh, 26rem);
+  }
+}

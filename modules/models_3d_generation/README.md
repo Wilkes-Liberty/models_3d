@@ -6,7 +6,7 @@ compatible service. A site administrator enables requests and grants access.
 Opening a model does not submit measurements.
 
 The module requires 3D Models on Drupal 10.3 or later in the 10.x series, or
-Drupal 11. [3D Anatomy](../models_3d_anatomy/) can use this service.
+Drupal 11. [3D Interactions](../models_3d_interactions/README.md) can use this service.
 It remains possible to inspect and edit a supported scene without generation.
 
 ## Before enabling requests
@@ -43,11 +43,13 @@ measurements for testing. Avoid sending information that identifies a person.
 4. Under **People → Permissions**, grant **Use 3D model generation** only to
    approved roles. Granting it to anonymous visitors opens the service to
    everyone, including visitors without an account.
-5. For [3D Anatomy](../models_3d_anatomy/), an administrator with **Approve
-   3D anatomy source archives** opens **3D anatomy profiles**
-   (`/admin/config/media/models-3d/anatomy`) and selects **Offer lower airway
-   generation and STL export** for each approved profile. This controls the
-   viewer interface. The service permission applies across the site.
+5. For [3D Interactions](../models_3d_interactions/PROFILES.md), an
+   administrator with **Approve 3D interaction profiles** opens
+   **Configuration → Media → 3D interaction profiles** and selects **Offer
+   surface generation and STL export** for each approved profile. This
+   controls the published interface. The service permission applies across
+   the site. Editor previews never send measurements.
+
 6. Check a compatible viewer with an authorized account and an account
    without the permission. Only the authorized account should see the
    generation controls. Revoke the permission or clear the checkbox to stop
@@ -56,14 +58,29 @@ measurements for testing. Avoid sending information that identifies a person.
 ## Service contract
 
 The server sends HTTPS GET requests to fixed paths below the selected base.
-The service must support one complete protocol. No redirect or fallback
-service is used.
+The service must support one complete protocol. For a direct service, add
+the exact resource names to the deployment settings. Each is a single,
+distinct path component of up to 80 letters, digits, hyphens or underscores.
+Check the names with your provider. Requests stay disabled if the mapping
+is incomplete. Changing the mapping invalidates outstanding jobs.
+
+```php
+$settings['models_3d_generation']['protocol'] = 'direct';
+$settings['models_3d_generation']['resources'] = [
+  'create' => 'build',
+  'status' => 'progress',
+  'model' => 'surface',
+];
+```
+
+The direct column below uses those example names. The proxy protocol has
+fixed names. Neither protocol follows redirects.
 
 | Operation | `proxy` path | `direct` path | Expected result |
 | --- | --- | --- | --- |
-| Start | `create?h=…&w=…` | `create_airways?h=…&w=…` | JSON with a `sessionID` of 64 lowercase hexadecimal characters |
-| Poll | `status?session=…` | `status?id=…` | JSON with a nonempty `status` of at most 240 bytes. Return `Done` when the surface is ready. |
-| Retrieve | `fetch?id=…` | `send_obj?id=…` | A complete binary or ASCII STL surface |
+| Start | `create?h=…&w=…` | `build?h=…&w=…` | JSON with a `sessionID` of 64 lowercase hexadecimal characters |
+| Poll | `status?session=…` | `progress?id=…` | JSON with a nonempty `status` of at most 240 bytes. Return `Done` when the surface is ready. |
+| Retrieve | `fetch?id=…` | `surface?id=…` | A complete binary or ASCII STL surface |
 
 The service must return HTTP 200 with identity encoding. JSON replies may use
 up to 64 KiB and models up to 128 MiB. Drupal validates the complete STL

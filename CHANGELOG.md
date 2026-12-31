@@ -1,9 +1,22 @@
 # 3D Models changes
 
+## 2.0.0
+
+[Issue #14](https://git.drupalcode.org/project/models_3d/-/work_items/14)
+adds optional [3D Interactions](modules/models_3d_interactions/README.md).
+Editors can preview guided tours and shape controls before publishing a
+scene. Visitors can experiment with individual parts and undo their edits.
+The Media form flags common file issues. Scene editors can check missing
+references, review hidden controls and undo suggestions before saving.
+Administrators can approve reusable interaction profiles for complete
+archives. Editors can try the model before saving. Follow the
+[upgrade instructions](UPGRADE.md) before replacing 1.x, including the
+new direct service mapping.
+
 ## 1.1.0
 
 [Issue #12](https://git.drupalcode.org/project/models_3d/-/work_items/12)
-adds optional [3D Anatomy](modules/models_3d_anatomy/README.md) profiles
+adds optional [3D Anatomy](https://git.drupalcode.org/project/models_3d/-/blob/1.1.0/modules/models_3d_anatomy/README.md) profiles
 and [3D Model Generation](modules/models_3d_generation/README.md).
 Rebuild the [local viewer assets](README.md#install) and clear Drupal
 caches before enabling the new controls. Existing sites retain their

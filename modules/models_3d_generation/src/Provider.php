@@ -17,6 +17,7 @@ final class Provider {
   private function __construct(
     public readonly string $endpoint,
     public readonly string $protocol,
+    private readonly array $resources,
   ) {}
 
   /**
@@ -37,20 +38,41 @@ final class Provider {
       || !filter_var($matches[1], FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
       return NULL;
     }
-    return new self($endpoint, $protocol);
+    $resources = ['create' => 'create', 'status' => 'status', 'model' => 'fetch'];
+    if ($protocol === 'direct') {
+      $paths = $settings['resources'] ?? NULL;
+      if (!is_array($paths) || count($paths) !== count($resources)) {
+        return NULL;
+      }
+      foreach (array_keys($resources) as $action) {
+        $name = $paths[$action] ?? NULL;
+        if (!is_string($name) || !preg_match('/^[a-zA-Z0-9_-]{1,80}$/D', $name)) {
+          return NULL;
+        }
+        $resources[$action] = $name;
+      }
+      if (count(array_unique($resources)) !== count($resources)) {
+        return NULL;
+      }
+    }
+    return new self($endpoint, $protocol, $resources);
+  }
+
+  /**
+   * Binds a job to its exact deployment configuration.
+   */
+  public function identity(): string {
+    return $this->protocol . ':' . $this->endpoint . ':' . implode(':', $this->resources);
   }
 
   /**
    * Returns the fixed upstream URL for the requested operation.
    */
   public function url(string $action): string {
-    $resources = $this->protocol === 'direct'
-      ? ['create' => 'create_airways', 'status' => 'status', 'model' => 'send_obj']
-      : ['create' => 'create', 'status' => 'status', 'model' => 'fetch'];
-    if (!isset($resources[$action])) {
+    if (!isset($this->resources[$action])) {
       throw new \InvalidArgumentException('Unsupported generation operation.');
     }
-    return $this->endpoint . $resources[$action];
+    return $this->endpoint . $this->resources[$action];
   }
 
 }

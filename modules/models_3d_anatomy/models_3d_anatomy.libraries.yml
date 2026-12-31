@@ -1,9 +1,0 @@
-anatomy:
-  css:
-    component:
-      css/anatomy.css: {}
-  js:
-    js/anatomy.js: {}
-  dependencies:
-    - core/drupal
-    - core/once

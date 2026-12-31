@@ -135,9 +135,15 @@ final class Delivery extends ControllerBase {
     $profiles = Packages::profiles();
     $manifest = $record['manifest'];
     $options = [];
+    $descriptions = [];
+    $libraries = ['models_3d_scene/scene'];
     foreach ($profiles as $id => $profile) {
       if (!isset($profile['prepare']) || $profile['prepare'](array_replace($manifest, ['profile' => 'standard']), $record['files'])['profile'] === $id) {
         $options[$id] = (string) $profile['label'];
+        if (isset($profile['library']) && ($edit || $manifest['profile'] === $id)) {
+          $libraries[] = $profile['library'];
+          $descriptions[$id] = (string) ($profile['description'] ?? '');
+        }
       }
     }
     if (!isset($options[$manifest['profile']])) {
@@ -154,11 +160,33 @@ final class Delivery extends ControllerBase {
           'vendor' => base_path() . models_3d_library_path(),
           'urls' => $urls,
           'profiles' => $options,
+          'descriptions' => $descriptions,
+          'review' => $edit && isset($record['review']) ? [
+            'empty' => count($record['review']['empty']),
+            'materials' => count($record['review']['missing_materials']),
+            'textures' => count($record['review']['missing_textures']),
+          ] : NULL,
         ], JSON_THROW_ON_ERROR),
       ],
-      '#attached' => ['library' => ['models_3d_scene/scene']],
+      '#attached' => ['library' => $libraries],
     ];
-    if (!$edit) {
+    if ($edit) {
+      foreach (array_keys($options) as $id) {
+        if (!isset($profiles[$id]['preview'])) {
+          continue;
+        }
+        $viewer = $profiles[$id]['preview'](array_replace($manifest, ['profile' => $id]), $urls, $record['files']);
+        if ($viewer) {
+          // Keep controls inert and out of the Media form until requested.
+          $build['scene']['previews'][$id] = [
+            '#type' => 'inline_template',
+            '#template' => '<template data-profile="{{ id }}">{{ viewer }}</template>',
+            '#context' => ['id' => $id, 'viewer' => $viewer],
+          ];
+        }
+      }
+    }
+    else {
       $profile = $profiles[$manifest['profile']];
       if (isset($profile['build'])) {
         $build['interaction'] = $profile['build']($manifest, $urls, $record['files']);

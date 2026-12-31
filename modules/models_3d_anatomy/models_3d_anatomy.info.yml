@@ -1,8 +1,0 @@
-name: 3D Anatomy
-description: Apply reviewed, data-only profiles to reusable scenes for respiratory exploration and shape editing.
-type: module
-package: Media
-core_version_requirement: ^10.3 || ^11
-configure: models_3d_anatomy.settings
-dependencies:
-  - models_3d:models_3d_scene

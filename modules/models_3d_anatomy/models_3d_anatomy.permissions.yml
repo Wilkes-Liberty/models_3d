@@ -1,4 +1,0 @@
-administer 3d anatomy profiles:
-  title: 'Approve 3D anatomy source archives'
-  description: 'Trust a specific source ZIP and select the parts for the anatomy viewer. The private ZIP can include non-renderable files.'
-  restrict access: true

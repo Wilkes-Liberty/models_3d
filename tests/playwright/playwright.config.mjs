@@ -39,6 +39,10 @@ export default defineConfig({
       use: { baseURL: 'http://127.0.0.1:4173' },
     },
     {
+      name: 'composite',
+      testMatch: 'composite.spec.mjs',
+    },
+    {
       name: 'drupal',
       testMatch: 'drupal-placement.spec.mjs',
       use: { baseURL: process.env.DRUPAL_BASE_URL || 'http://127.0.0.1:8888' },

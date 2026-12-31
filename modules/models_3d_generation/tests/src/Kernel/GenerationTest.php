@@ -58,6 +58,7 @@ final class GenerationTest extends KernelTestBase {
       'endpoint' => $base,
       'allowed_endpoints' => [$base],
       'protocol' => $protocol,
+      'resources' => $protocol === 'direct' ? ['create' => 'build', 'status' => 'progress', 'model' => 'surface'] : NULL,
     ]);
   }
 
@@ -103,6 +104,29 @@ final class GenerationTest extends KernelTestBase {
       self::BASE . '#fragment',
     ] as $base) {
       $this->provider('proxy', $base);
+      $this->assertNull(Provider::configured());
+    }
+  }
+
+  /**
+   * Direct services must declare a complete set of local resource names.
+   */
+  public function testDirectResources(): void {
+    $settings = [
+      'endpoint' => self::BASE,
+      'protocol' => 'direct',
+      'allowed_endpoints' => [self::BASE],
+    ];
+    $invalid = [
+      NULL,
+      [],
+      ['create' => 'start'],
+      ['create' => '../other', 'model' => 'get', 'status' => 'poll'],
+      ['create' => 'https://other.example.org', 'model' => 'get', 'status' => 'poll'],
+      ['create' => 'post', 'status' => 'poll', 'model' => 'post'],
+    ];
+    foreach ($invalid as $resources) {
+      $this->setSetting('models_3d_generation', $settings + ['resources' => $resources]);
       $this->assertNull(Provider::configured());
     }
   }
@@ -164,7 +188,7 @@ final class GenerationTest extends KernelTestBase {
       $id = json_decode($reply->getContent(), TRUE)['sessionID'];
       $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/D', $id);
       $direct = $protocol === 'direct';
-      $this->assertSame(self::BASE . ($direct ? 'create_airways' : 'create') . '?h=1.8&w=70', (string) $mock->getLastRequest()->getUri());
+      $this->assertSame(self::BASE . ($direct ? 'build' : 'create') . '?h=1.8&w=70', (string) $mock->getLastRequest()->getUri());
       $read = Request::create('/models-3d/generate/status', 'GET', ['id' => $id]);
       $read->setSession(new Session(new MockArraySessionStorage()));
       $this->denied($controller, $read, 'status');
@@ -175,9 +199,9 @@ final class GenerationTest extends KernelTestBase {
       $this->denied($controller, $read, 'status');
       $this->provider($protocol);
       $this->assertSame('{"status":"Done"}', $controller->request('status', $read)->getContent());
-      $this->assertSame(self::BASE . 'status?' . ($direct ? 'id=' : 'session=') . $remote, (string) $mock->getLastRequest()->getUri());
+      $this->assertSame(self::BASE . ($direct ? 'progress?id=' : 'status?session=') . $remote, (string) $mock->getLastRequest()->getUri());
       $response = $controller->request('model', $read);
-      $this->assertSame(self::BASE . ($direct ? 'send_obj' : 'fetch') . '?id=' . $remote, (string) $mock->getLastRequest()->getUri());
+      $this->assertSame(self::BASE . ($direct ? 'surface' : 'fetch') . '?id=' . $remote, (string) $mock->getLastRequest()->getUri());
       $this->assertSame('model/stl', $response->headers->get('Content-Type'));
       $this->assertSame((string) (2 * strlen(self::SOLID)), $response->headers->get('Content-Length'));
       ob_start();

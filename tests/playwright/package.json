@@ -3,7 +3,8 @@
   "private": true,
   "license": "GPL-2.0-or-later",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:scenes": "playwright test -c scenes.config.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1"

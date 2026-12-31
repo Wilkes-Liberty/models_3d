@@ -105,6 +105,33 @@ final class SceneStorageTest extends KernelTestBase {
   }
 
   /**
+   * Only an installed provider can add tools to an eligible scene.
+   */
+  public function testOptionalInteractions(): void {
+    $media = Media::create(['bundle' => 'model_scene', 'name' => 'Sculpture', 'status' => 1]);
+    $record = Packages::preview($this->storage . '/input.zip', [], $media);
+    $this->assertSame('standard', $record['manifest']['profile']);
+    $media->set('mid', 1);
+    $record['manifest']['profile'] = 'interactions';
+    $library = 'models_3d_interactions/tools';
+    $fallback = Delivery::viewer($media, $record)['scene'];
+    $this->assertNotContains($library, $fallback['#attached']['library']);
+    $options = json_decode($fallback['#attributes']['data-scene'], TRUE);
+    $this->assertSame('standard', $options['manifest']['profile']);
+    $this->enableModules(['models_3d_interactions']);
+    $scene = Delivery::viewer($media, $record)['scene'];
+    $this->assertContains($library, $scene['#attached']['library']);
+    $active = json_decode($scene['#attributes']['data-scene'], TRUE);
+    $this->assertSame('interactions', $active['manifest']['profile']);
+    $this->assertSame($options['urls'], $active['urls']);
+    $record['manifest']['profile'] = 'standard';
+    $standard = Delivery::viewer($media, $record)['scene'];
+    $this->assertNotContains($library, $standard['#attached']['library']);
+    $preview = Delivery::viewer($media, $record, str_repeat('a', 48))['scene'];
+    $this->assertContains($library, $preview['#attached']['library']);
+  }
+
+  /**
    * The mount applies to new files and preserves the old access path.
    */
   public function testStorage(): void {

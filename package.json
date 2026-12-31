@@ -4,7 +4,7 @@
   "license": "GPL-2.0-or-later",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test tests/viewer-lifecycle.test.cjs tests/gltf-inspect.test.cjs",
+    "test": "node --test tests/viewer-lifecycle.test.cjs tests/gltf-inspect.test.cjs modules/models_3d_library/tests/upload-guidance.test.cjs",
     "verify-assets": "node scripts/verify-viewer-assets.mjs"
   },
   "dependencies": {
