@@ -9,7 +9,6 @@
 
 declare(strict_types=1);
 
-use Drupal\models_3d_anatomy\Inventory as LegacyInventory;
 use Drupal\models_3d_interactions\InteractionProfile;
 
 if (PHP_SAPI !== 'cli' || !class_exists('Drupal', FALSE)) {
@@ -23,9 +22,14 @@ if ($modules->moduleExists('models_3d_anatomy')) {
   if (!is_array($entries) || $stage->has('profiles')) {
     throw new RuntimeException('Check the current approvals and any previously staged upgrade before continuing.');
   }
+  // Only the old installation provides the version 1 inventory reader.
+  $reader = ['Drupal\models_3d_anatomy\Inventory', 'read'];
+  if (!is_callable($reader)) {
+    throw new RuntimeException('Stage profiles on version 1.1 before replacing the module files.');
+  }
   $converted = [];
   foreach ($entries as $entry) {
-    $data = LegacyInventory::read($entry['inventory']);
+    $data = $reader($entry['inventory']);
     $data['version'] = 2;
     $data['text'] = new stdClass();
     // Preserve the order and ranges of the five original shape channels.
