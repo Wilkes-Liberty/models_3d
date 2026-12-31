@@ -433,6 +433,7 @@ test('Pre-save checks distinguish source problems and reversible improvements', 
   assert.match(await panel.innerText(), /Empty files: 1/);
   assert.match(await panel.innerText(), /Missing material references: 2/);
   assert.match(await panel.innerText(), /Missing texture references: 3/);
+  assert.match(await panel.innerText(), /new inventory and approval/);
   await btn('Add text alternative').click();
   const description = p.getByRole('textbox', { name: 'Text alternative' });
   assert.ok(await description.evaluate((el) => el === document.activeElement));

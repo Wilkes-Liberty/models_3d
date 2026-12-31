@@ -1023,7 +1023,7 @@
           'p',
           'hint',
           Drupal.t(
-            'The preview uses part colors. Check the missing paths before using the model. To supply missing files, preview a corrected copy of the ZIP.',
+            'The preview uses part colors. Check the missing paths with the creator. Keep the original ZIP. If you add files to a copy, a previously approved archive needs a new inventory and approval before you preview it again.',
           ),
         );
         const inventory = root.closest('form')?.querySelector('.msc-inventory');
