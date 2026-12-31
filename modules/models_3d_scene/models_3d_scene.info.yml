@@ -1,5 +1,5 @@
 name: 3D Model Scenes
-description: Import, assemble and reuse scanned OBJ and STL scenes with private Media files.
+description: Import, assemble and reuse verified OBJ and STL scenes with private Media files.
 type: module
 package: Media
 core_version_requirement: ^10.3 || ^11

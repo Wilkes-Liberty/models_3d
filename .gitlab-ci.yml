@@ -43,7 +43,7 @@ phpunit:
       tar -xzf /tmp/arcgis.tar.gz --strip-components=1 -C "$destination"
       test -f "$destination/arcgis.info.yml"
       mv tests/integration/SceneTest.php tests/src/Functional/
-      revision=d42a614953ff6ca8a5d3459e1c6d430372c14665
+      revision=6063876a24e0a3281c0d5a744fb2fad3d973984c
       destination="$CI_PROJECT_DIR/$_WEB_ROOT/modules/contrib/upload_guard"
       mkdir -p "$destination"
       curl --fail --silent --show-error --location --retry 3 \

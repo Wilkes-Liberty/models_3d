@@ -41,7 +41,7 @@ try it without a generation service or a second scene.
 1. Follow the [scene setup instructions](../models_3d_scene/README.md#prepare-the-site).
    Confirm private storage, the [local viewer assets](../../README.md#install)
    and a working [Upload Guard](https://www.drupal.org/project/upload_guard)
-   scanner. Enable **3D Interactions**. New installations have no approved
+   [import policy](../models_3d_scene/README.md#choose-how-to-check-scene-packages). Enable **3D Interactions**. New installations have no approved
    inventories.
 2. Grant **Approve 3D interaction profiles** only to administrators who
    can authorize a source archive. An editor who imports a previously
@@ -58,9 +58,10 @@ try it without a generation service or a second scene.
    Check the approved digest, names of the variants and editable parts,
    and the shape controls.
 
-Approval identifies one exact ZIP. Drupal scans the archive and every
-nonempty member on import. It checks the names, sizes and hashes of the
-listed meshes. The viewer runs locally installed code. Supporting files
+An interaction profile identifies one exact ZIP. If the site accepts
+only independently scanned ZIPs, obtain separate import approval for that
+file. Drupal applies the import policy and checks the names, sizes and
+hashes of the listed meshes. The viewer runs locally installed code. Supporting files
 stay in the private original, and scripts in the ZIP never run.
 
 ## Build and check the scene

@@ -51,7 +51,7 @@
           }
           form.setAttribute('aria-busy', 'true');
           status.textContent = Drupal.t(
-            'Checking the package and scanning each part. Keep this tab open.',
+            'Checking the package and each part. Keep this tab open.',
           );
           event.submitter?.after(status);
         });

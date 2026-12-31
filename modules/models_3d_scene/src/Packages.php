@@ -132,6 +132,10 @@ final class Packages {
    * Keeps previews temporary and unavailable through normal file downloads.
    */
   public static function preview(?string $upload, array $ids, MediaInterface $media): array {
+    ScenePolicy::authorize((bool) $upload && !$ids);
+    if ($upload && $ids) {
+      throw new \RuntimeException('Choose one ZIP or existing models, not both.');
+    }
     $path = self::path();
     try {
       $profiles = self::profiles();
@@ -148,7 +152,7 @@ final class Packages {
         }
         SceneArchive::pack($path, $sources, $initial);
       }
-      $record = SceneArchive::inspect($path, self::scan(...), NULL, $profiles);
+      $record = ScenePolicy::inspect($path, (bool) $upload, NULL, $profiles);
       if ($upload) {
         $record['original'] ??= $record['inventory'];
       }
@@ -246,6 +250,7 @@ final class Packages {
    * Writes a new immutable version without changing any previous revision.
    */
   public static function commit(MediaInterface $media, array $record, array $manifest, string $description): FileInterface {
+    ScenePolicy::authorize(isset($record['original']) && empty($record['sources']));
     Manifest::validate($manifest, $record['files'], self::profiles());
     $path = self::verify($record);
     if ($record['uuid'] !== $media->uuid()) {
@@ -261,7 +266,7 @@ final class Packages {
         if (!copy($path, $target) || !chmod($target, 0600)) {
           throw new \RuntimeException('Cannot preserve the original package.');
         }
-        $verified = SceneArchive::inspect($target, self::scan(...), $record['digest'], self::profiles());
+        $verified = ScenePolicy::inspect($target, TRUE, $record['digest'], self::profiles());
         $verified['original'] ??= $verified['inventory'];
         if ($verified['original'] !== $record['original'] || $verified['files'] !== $record['files']) {
           throw new \RuntimeException('The source inventory changed. Review the original again.');
@@ -269,10 +274,10 @@ final class Packages {
         $verified['manifest'] = $manifest;
       }
       else {
-        self::scan($path);
+        ScenePolicy::inspect($path, FALSE, $record['digest']);
         $manifest['alternative'] = $description;
         SceneArchive::pack($target, $parts, $manifest);
-        $verified = SceneArchive::inspect($target, self::scan(...));
+        $verified = ScenePolicy::inspect($target, FALSE);
         if ($record['files'] !== $verified['files'] || $manifest != $verified['manifest']) {
           throw new \RuntimeException('The parts changed. Preview the package again.');
         }
@@ -296,6 +301,9 @@ final class Packages {
    * Builds a portable scene from approved geometry without copying other files.
    */
   public static function export(string $path, array $record): string {
+    if (!ScenePolicy::allowsExport() || !\Drupal::currentUser()->hasPermission('export 3d scenes')) {
+      throw new \RuntimeException('Scene export is unavailable.');
+    }
     $source = new \ZipArchive();
     $zip = new \ZipArchive();
     $target = self::path();
@@ -319,8 +327,12 @@ final class Packages {
         || !$zip->close() || !chmod($target, 0600) || filesize($target) > 67108864) {
         throw new \RuntimeException('Unable to create a portable scene within the package limits.');
       }
-      self::scan($target);
-      return file_get_contents($target);
+      $verified = ScenePolicy::inspect($target, FALSE);
+      $bytes = file_get_contents($target);
+      if ($bytes === FALSE || !hash_equals($verified['digest'], hash('sha256', $bytes))) {
+        throw new \RuntimeException('The export changed. Try again.');
+      }
+      return $bytes;
     }
     finally {
       unset($source, $zip);

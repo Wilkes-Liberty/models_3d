@@ -17,6 +17,7 @@ use Drupal\media\MediaInterface;
 use Drupal\models_3d_scene\Editor;
 use Drupal\models_3d_scene\Packages;
 use Drupal\models_3d_scene\S3Storage;
+use Drupal\models_3d_scene\ScenePolicy;
 use Drupal\models_3d_scene\StreamWrapper\S3Stream;
 use Drupal\models_3d_scene\StreamWrapper\SceneStream;
 
@@ -43,17 +44,25 @@ function models_3d_scene_media_presave(MediaInterface $media): void {
     return;
   }
   $original = Packages::original($media);
-  if ((!$original || $original->get(Packages::FIELD)->target_id != $media->get(Packages::FIELD)->target_id)
-    && !\Drupal::currentUser()->hasPermission('assemble 3d scenes')) {
+  $replaced = !$original || $original->get(Packages::FIELD)->target_id != $media->get(Packages::FIELD)->target_id;
+  if ($replaced && !\Drupal::currentUser()->hasPermission('assemble 3d scenes')) {
     throw new \RuntimeException('You do not have permission to replace the scene package.');
   }
   $record = Packages::record($media);
   $field = $media->get(Packages::FIELD);
   $file = $field->entity;
   $description = $field->first()?->get('description')->getValue();
-  if (!$file instanceof FileInterface || !$record || !trim((string) $description)
-    || !hash_equals($record['digest'], hash_file('sha256', Packages::local($file)))) {
+  if (!$file instanceof FileInterface || !$record || !trim((string) $description)) {
     throw new \RuntimeException('Review the scene package and add a description before saving.');
+  }
+  $path = Packages::local($file);
+  if (!hash_equals($record['digest'], hash_file('sha256', $path))) {
+    throw new \RuntimeException('The scene package changed. Preview it again.');
+  }
+  // A direct API save can attach a previously inspected file long after its
+  // approval expires. Keep unpublishing an existing scene possible.
+  if ($replaced || ($media->isPublished() && !$original->isPublished())) {
+    ScenePolicy::validateAttachment($path, $record);
   }
 }
 
@@ -154,6 +163,24 @@ function models_3d_scene_runtime_requirements(): array {
       'severity' => enum_exists($enum) ? $enum::Error : 2,
     ];
   }
+  $policy = ScenePolicy::status();
+  $result['models_3d_scene_policy'] = [
+    'title' => t('3D scene imports'),
+    'value' => match ($policy['mode']) {
+      'approved' => t('Approved ZIPs only'),
+      'on_demand' => t('On-demand scanning'),
+      'live' => t('Live scanning'),
+      default => t('Invalid policy'),
+    },
+    'severity' => enum_exists($enum)
+      ? ($policy['ready'] ? $enum::OK : $enum::Error)
+      : ($policy['ready'] ? 0 : 2),
+    'description' => !$policy['ready']
+      ? t('Check Upload Guard under Configuration → Media. Verify the size limit, scanner and server settings for 3D scene imports. Scoped policies require Upload Guard 1.2 or later.')
+      : ($policy['mode'] === 'approved'
+        ? t('Only unchanged ZIPs approved for this site can be imported. Assembly and package downloads are disabled.')
+        : t('The site checks the archive and its files on preview and save.')),
+  ];
   if (SceneStream::configured() && (!($path = SceneStream::directory()) || !is_writable($path))) {
     $result['models_3d_scene_path'] = [
       'title' => t('Dedicated 3D scene storage'),

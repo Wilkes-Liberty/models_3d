@@ -1,5 +1,16 @@
 # 3D Models changes
 
+## 2.2.0
+
+[Issue #16](https://git.drupalcode.org/project/models_3d/-/work_items/16)
+adds [scene import policies](modules/models_3d_scene/README.md#choose-how-to-check-scene-packages)
+with [Upload Guard](https://www.drupal.org/project/upload_guard) 1.2.
+Sites can choose a live scanner, run a local scan on demand or accept only
+unchanged ZIPs with independent scan approval. The editor explains which
+options are available. Approved-only sites disable assembly and ZIP
+downloads. Existing live scanning remains the default. Rebuild caches
+and check **Reports → Status report → 3D scene imports** after updating.
+
 ## 2.1.0
 
 [Issue #15](https://git.drupalcode.org/project/models_3d/-/work_items/15)

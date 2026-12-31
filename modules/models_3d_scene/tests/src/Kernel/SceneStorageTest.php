@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\models_3d_scene\Kernel;
 
+use Drupal\Core\Entity\EntityStorageException;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\StreamWrapper\StreamWrapperInterface;
 use Drupal\file\Entity\File;
@@ -88,6 +89,13 @@ final class SceneStorageTest extends KernelTestBase {
        * Reject the next inspection when requested.
        */
       public bool $reject = FALSE;
+
+      /**
+       * The legacy live scanner is ready for requests.
+       */
+      public function ready(): bool {
+        return TRUE;
+      }
 
       /**
        * Accept only readable snapshots during these tests.
@@ -359,6 +367,148 @@ final class SceneStorageTest extends KernelTestBase {
     unset($store->objects[$key]);
     $this->expectException(\RuntimeException::class);
     Packages::verify($record);
+  }
+
+  /**
+   * A scope must never silently fall back on older installations.
+   */
+  public function testUnsupportedPackagePolicy(): void {
+    $this->setSetting('upload_guard', ['package_policies' => ['models_3d_scene' => ['mode' => 'approved']]]);
+    $media = Media::create(['bundle' => 'model_scene']);
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('Upload Guard');
+    Packages::preview($this->storage . '/input.zip', [], $media);
+  }
+
+  /**
+   * Rechecks the original and current permission at each editing step.
+   */
+  public function testApprovedPackage(): void {
+    $input = $this->storage . '/input.zip';
+    $media = Media::create(['bundle' => 'model_scene', 'name' => 'Panel', 'status' => 1]);
+    $policy = new ScenePackagePolicy('approved');
+    $this->container->set('upload_guard.packages', $policy);
+    $this->container->get('upload_guard.policy')->reject = TRUE;
+    try {
+      Packages::preview($input, [], $media);
+      $this->fail('An unapproved package was accepted.');
+    }
+    catch (\RuntimeException $error) {
+      $this->assertSame('Unknown ZIP.', $error->getMessage());
+      $this->assertSame([], File::loadMultiple());
+    }
+    $policy->approved = hash_file('sha256', $input);
+    try {
+      Packages::preview(NULL, [42], $media);
+      $this->fail('Assembly was available in approved mode.');
+    }
+    catch (\RuntimeException $error) {
+      $this->assertStringContainsString('approved ZIP', $error->getMessage());
+    }
+    $record = Packages::preview($input, [], $media);
+    $policy->approved = NULL;
+    try {
+      Packages::commit($media, $record, $record['manifest'], 'Panel.');
+      $this->fail('The editor saved a package after approval was revoked.');
+    }
+    catch (\RuntimeException $error) {
+      $this->assertSame('Unknown ZIP.', $error->getMessage());
+      $this->assertTrue(File::load($record['fid'])->isTemporary());
+    }
+    $policy->approved = $record['digest'];
+    $switcher = $this->container->get('account_switcher');
+    $switcher->switchTo(new AnonymousUserSession());
+    try {
+      Packages::commit($media, $record, $record['manifest'], 'Panel.');
+      $this->fail('A user without assemble permission saved an approved ZIP.');
+    }
+    catch (\RuntimeException $error) {
+      $this->assertStringContainsString('permission', $error->getMessage());
+    }
+    finally {
+      $switcher->switchBack();
+    }
+    foreach (['Panel.', 'A triangular panel.'] as $description) {
+      $file = Packages::commit($media, $record, $record['manifest'], $description);
+      $media->set(Packages::FIELD, ['target_id' => $file->id(), 'description' => $description]);
+      $media->save();
+      $record = Packages::record($media);
+      $this->assertFileEquals($input, Packages::verify($record));
+      $this->assertSame($description, $record['alternative']);
+    }
+    $viewer = Delivery::viewer($media, $record);
+    $delivery = Delivery::create($this->container);
+    $version = Delivery::version($record);
+    $this->assertSame(self::OBJ, $delivery->published($media, $version, '0')->getContent());
+    foreach (['export', 'original'] as $part) {
+      $this->assertArrayNotHasKey($part, $viewer);
+      try {
+        $delivery->published($media, $version, $part);
+        $this->fail('A stored link still allowed a package download.');
+      }
+      catch (NotFoundHttpException $error) {
+        $this->assertSame(404, $error->getStatusCode());
+      }
+    }
+    $policy->approved = NULL;
+    $media->setUnpublished()->save();
+    try {
+      $media->setPublished()->save();
+      $this->fail('An expired approval allowed republication through the Media API.');
+    }
+    catch (EntityStorageException $error) {
+      $this->assertStringContainsString('Unknown ZIP.', $error->getMessage());
+    }
+    $policy->approved = $record['digest'];
+    file_put_contents(Packages::verify($record), 'changed', FILE_APPEND);
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('package changed');
+    Packages::commit($media, $record, $record['manifest'], 'Tampered.');
+  }
+
+  /**
+   * Each on-demand operation inspects the archive and every part together.
+   */
+  public function testOnDemandPackage(): void {
+    $input = $this->storage . '/input.zip';
+    $media = Media::create(['bundle' => 'model_scene', 'name' => 'Panel', 'status' => 1]);
+    $policy = new ScenePackagePolicy('on_demand');
+    $this->container->set('upload_guard.packages', $policy);
+    $this->container->get('upload_guard.policy')->reject = TRUE;
+    $part = hash('sha256', self::OBJ);
+    $policy->reject = $part;
+    try {
+      Packages::preview($input, [], $media);
+      $this->fail('A refused part was accepted.');
+    }
+    catch (\RuntimeException $error) {
+      $this->assertSame('Refused member.', $error->getMessage());
+      $this->assertSame([], File::loadMultiple());
+    }
+    $policy->reject = NULL;
+    $record = Packages::preview($input, [], $media);
+    $file = Packages::commit($media, $record, $record['manifest'], 'Panel.');
+    $media->set(Packages::FIELD, ['target_id' => $file->id(), 'description' => 'Panel.']);
+    $media->save();
+    $saved = Packages::record($media);
+    $this->assertSame([$record['digest'], $part], $policy->operations[1]);
+    $this->assertSame($policy->operations[1], $policy->operations[2]);
+    $delivery = Delivery::create($this->container);
+    $this->assertSame(self::OBJ, $delivery->published($media, Delivery::version($saved), '0')->getContent());
+    $this->assertCount(3, $policy->operations);
+    $export = $delivery->published($media, Delivery::version($saved), 'export');
+    $this->assertSame(hash('sha256', $export->getContent()), $policy->operations[3][0]);
+    $this->assertContains($part, $policy->operations[3]);
+    $this->assertCount(3, $policy->operations[3]);
+    $policy->reject = $part;
+    try {
+      $delivery->published($media, Delivery::version($saved), 'export');
+      $this->fail('An export contained a refused part.');
+    }
+    catch (NotFoundHttpException $error) {
+      $this->assertSame(404, $error->getStatusCode());
+    }
+    $this->assertSame(0, $this->container->get('upload_guard.policy')->calls);
   }
 
   /**

@@ -61,7 +61,7 @@ final class Delivery extends ControllerBase {
   public function published(MediaInterface $media, string $digest, string $part): Response {
     if (!ModelMedia::inspect($media, $this->currentUser(), ['zip'])['access']->isAllowed()
       || !($record = Packages::record($media)) || !hash_equals(self::version($record), $digest)
-      || (in_array($part, ['export', 'original'], TRUE) && !$this->currentUser()->hasPermission('export 3d scenes'))
+      || (in_array($part, ['export', 'original'], TRUE) && (!$this->currentUser()->hasPermission('export 3d scenes') || !ScenePolicy::allowsExport()))
       || ($part === 'original' && (!isset($record['original']) || !$media->access('update')
         || !$this->currentUser()->hasPermission('download original 3d sources')))) {
       throw new NotFoundHttpException();
@@ -192,7 +192,7 @@ final class Delivery extends ControllerBase {
         $build['interaction'] = $profile['build']($manifest, $urls, $record['files']);
         $build['interaction']['#weight'] = -1;
       }
-      if (\Drupal::currentUser()->hasPermission('export 3d scenes')) {
+      if (\Drupal::currentUser()->hasPermission('export 3d scenes') && ScenePolicy::allowsExport()) {
         if (isset($record['original']) && $media->access('update')
           && \Drupal::currentUser()->hasPermission('download original 3d sources')) {
           $build['original'] = [

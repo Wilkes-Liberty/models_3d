@@ -1,6 +1,6 @@
 assemble 3d scenes:
   title: 'Import and assemble 3D scenes'
-  description: 'Scan private ZIP files and copy eligible public models into reusable scenes.'
+  description: 'Import private ZIP files and assemble eligible public models when the site policy allows it.'
   restrict access: true
 export 3d scenes:
   title: 'Export 3D scene packages'

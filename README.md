@@ -25,8 +25,10 @@ text alternative as a visitor before publishing new content. See the [change his
   and reuse the result. The optional [scene editor](modules/models_3d_scene/README.md)
   preserves the original ZIP, reports missing material and texture paths
   and lets you try different angles in a live preview. Compare changes
-  before replacing a scene. This workflow requires a configured
-  [Upload Guard](https://www.drupal.org/project/upload_guard) scanner.
+  before replacing a scene. This workflow requires
+  [Upload Guard](https://www.drupal.org/project/upload_guard). Live scanning
+  is the default. Version 1.2 adds [on-demand scanning and approved ZIP
+  imports](modules/models_3d_scene/README.md#choose-how-to-check-scene-packages).
   Store archives in local private storage, a dedicated directory or
   [a private Amazon S3 prefix](modules/models_3d_scene/README.md#private-amazon-s3-storage).
   Only the S3 option requires the [AWS SDK for PHP](https://packagist.org/packages/aws/aws-sdk-php).
