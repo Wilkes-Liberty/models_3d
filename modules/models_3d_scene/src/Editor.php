@@ -70,23 +70,32 @@ final class Editor {
     ];
     $limit = min(67108864, Bytes::toNumber(ini_get('upload_max_filesize')),
       \Drupal::service('upload_guard.policy')->limits()['@bytes']);
-    if ($limit < 1 || !\Drupal::service('upload_guard.policy')->ready()) {
-      $form['status_message'] = [
-        '#type' => 'container',
-        '#attributes' => ['role' => 'alert'],
-        '#weight' => -2,
-        'notice' => ['#markup' => t('The file scanner is unavailable. Ask a site administrator to check the scanner before importing or saving a scene.')],
-      ];
-    }
+    $status = ScenePolicy::status();
+    $approved = $status['mode'] === 'approved';
+    $ready = $limit > 0 && $status['ready'];
+    $message = match (TRUE) {
+      !$ready => t('Scene imports are unavailable. Ask a site administrator to check the 3D scene policy, size limit and scanner in Upload Guard before importing or saving a scene.'),
+      $approved => t('This site accepts only approved ZIPs. Use the exact file your administrator approved. You can edit scene settings and text without changing the ZIP. Assembly and ZIP downloads are unavailable.'),
+      $status['mode'] === 'on_demand' => t('A scanner starts on demand when you preview or save a scene. Keep this tab open while Drupal checks the ZIP and its files.'),
+      default => t('Drupal scans the ZIP and its files when you preview or save a scene.'),
+    };
+    $form['status_message'] = [
+      '#type' => 'container',
+      '#attributes' => ['role' => $ready ? 'status' : 'alert'],
+      '#weight' => -2,
+      'notice' => ['#markup' => $message],
+    ];
     $form['source']['scene_zip'] = [
       '#type' => 'file',
       '#title' => t('Scene ZIP'),
       '#attributes' => ['accept' => '.zip'],
-      '#description' => t('Choose the original ZIP, then select Preview parts. Drupal recognizes approved models automatically. Maximum size @limit.', ['@limit' => ByteSizeMarkup::create(max(0, $limit))]),
+      '#description' => $limit > 0
+        ? t('Choose the original ZIP, then select Preview parts. Drupal recognizes matching interaction profiles automatically. Maximum size @limit.', ['@limit' => ByteSizeMarkup::create($limit)])
+        : t('Ask a site administrator to set a maximum upload size.'),
     ];
     $form['source']['requirements'] = [
       '#type' => 'details',
-      '#title' => t('File requirements and approved models'),
+      '#title' => t('File requirements and interaction profiles'),
       'limits' => [
         '#markup' => t('<p>A standard ZIP can contain up to 95 OBJ or STL parts and 96 entries including folders. The expanded limit is 96 MiB. Drupal keeps materials, textures and other supported files in the original ZIP and displays part colors.</p>'),
       ],
@@ -94,7 +103,7 @@ final class Editor {
     foreach (Packages::profiles() as $profile) {
       foreach ($profile['source_archives'] ?? [] as $source) {
         $form['source']['requirements']['originals'][] = [
-          '#markup' => t('<p>You can upload the approved @name ZIP unchanged. Its @count entries are allowed under a separate review. Keep every file and folder in place. Drupal preserves the original and displays @parts approved parts. Uploaded scripts never run.</p>', [
+          '#markup' => t('<p>The @name interaction profile matches one ZIP with @count entries. The file must also pass the site’s import policy. Keep every file and folder in place. Drupal preserves the original and displays @parts approved parts. Uploaded scripts never run.</p>', [
             '@name' => $source['label'],
             '@count' => $source['entries'],
             '@parts' => count($source['files']),
@@ -108,6 +117,7 @@ final class Editor {
     $form['source']['scene_models'] = [
       '#type' => 'entity_autocomplete',
       '#title' => t('Or choose existing public 3D models'),
+      '#access' => !$approved && $status['mode'] !== 'invalid',
       '#tags' => TRUE,
       '#maxlength' => 32768,
       '#target_type' => 'media',
@@ -168,7 +178,7 @@ final class Editor {
       ];
     }
     if (isset($record['review'])) {
-      $form['parts']['inventory'] = self::inventory($record['review']);
+      $form['parts']['inventory'] = self::inventory($record['review'], $approved);
     }
     $form['scene_description'] = [
       '#type' => 'textarea',
@@ -219,7 +229,7 @@ final class Editor {
   /**
    * Explains unresolved local references without publishing source paths.
    */
-  private static function inventory(array $review): array {
+  private static function inventory(array $review, bool $approved): array {
     $incomplete = $review['empty'] || $review['missing_materials'] || $review['missing_textures'];
     $build = [
       '#type' => 'details',
@@ -236,7 +246,9 @@ final class Editor {
     ];
     if ($incomplete) {
       $build['guidance'] = [
-        '#markup' => t('<p>Check the paths below against the source. You can continue with the verified geometry or add the correct files to a copy of the ZIP and preview it again. A verified source profile requires a new review for any changed ZIP. Empty files cannot appear in the viewer.</p>'),
+        '#markup' => $approved
+          ? t('<p>Check these paths with the model owner. You can continue with the verified geometry. If a file needs correction, ask your administrator to review and approve a replacement ZIP first.</p>')
+          : t('<p>Check the paths below against the source. You can continue with the verified geometry or add the correct files to a copy of the ZIP and preview it again. A verified source profile requires a new review for any changed ZIP. Empty files cannot appear in the viewer.</p>'),
       ];
     }
     $labels = [
@@ -298,7 +310,9 @@ final class Editor {
     $ids = is_array($selection) ? array_column($selection, 'target_id') : [];
     if ((bool) $upload === (bool) $ids || ($upload && (!$upload instanceof UploadedFile
       || !$upload->isValid() || strtolower($upload->getClientOriginalExtension()) !== 'zip'))) {
-      $state->setErrorByName('scene_zip', t('Choose a ZIP or select existing models. Use one source at a time.'));
+      $state->setErrorByName('scene_zip', ScenePolicy::status()['mode'] === 'approved'
+        ? t('Choose the approved ZIP and select Preview parts.')
+        : t('Choose a ZIP or select existing models. Use one source at a time.'));
       return;
     }
     /** @var \Drupal\Core\Entity\EntityFormInterface $editor */

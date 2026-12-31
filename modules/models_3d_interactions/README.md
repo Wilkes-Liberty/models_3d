@@ -8,7 +8,8 @@ start with one OBJ, several STL files or a mix of the two.
 
 Enable **3D Interactions** (`models_3d_interactions`) after setting up
 [3D Model Scenes](../models_3d_scene/README.md#prepare-the-site). It uses
-the same scanner, private storage, viewer assets and Media permissions.
+the same [import policy](../models_3d_scene/README.md#choose-how-to-check-scene-packages),
+private storage, viewer assets and Media permissions.
 Guided tours and corner editing need no extra permissions or external
 service. Enabling the module leaves existing scenes and profiles unchanged.
 

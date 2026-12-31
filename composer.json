@@ -11,7 +11,7 @@
     "suggest": {
         "aws/aws-sdk-php": "Use ^3.342 for optional private Amazon S3 storage of 3D scene archives.",
         "drupal/field_guard": "Restrict source and file properties through Drupal field access on compatible sites.",
-        "drupal/upload_guard": "Scan every private part when using the optional 3D Model Scenes editor.",
+        "drupal/upload_guard": "Check private scene packages. Version 1.2 adds scoped scanning and independently approved ZIP imports.",
         "ext-zip": "Read and export 3D scene packages.",
         "drupal/arcgis": "Use approved web scenes for georeferenced models."
     },
