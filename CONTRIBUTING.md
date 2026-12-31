@@ -34,6 +34,28 @@ Keep credentials, user data and private site details out of reports.
    the change and record what you tested. Include upgrade steps for changes
    to saved configuration. Drupal.org runs the full module pipeline.
 
+## Check that scene features are reusable
+
+Before adding a shared feature, describe two unrelated uses and exercise
+both with independent fixtures. Vary the file format and part count. Keep
+part labels, expected filenames, inventories, service URLs and domain
+rules in content or a separately enabled provider. Check that the shared
+feature works with that provider absent. Keep existing selections usable
+on upgrade and verify the standard viewer with the feature disabled.
+
+The viewer build runs the scene browser tests against the local assets.
+Run them independently after building the assets and installing test
+dependencies.
+
+```sh
+tests/playwright/node_modules/.bin/playwright install chromium --only-shell
+npm --prefix tests/playwright run test:scenes
+```
+
+For visitor tools, verify pointer and keyboard input, visible changes,
+undo and reset. Close the preview and confirm that the saved scene is
+unchanged. Include the results with the review.
+
 ## Verification and mirroring
 
 GitHub handles pull request review and repository policy. Drupal.org runs

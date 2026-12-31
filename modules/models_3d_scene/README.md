@@ -108,6 +108,13 @@ files. Drupal needs the module in order to remove those files safely.
    where its parts are and what readers should learn. Follow your site's
    publishing workflow. Check the saved result with a visitor account.
 
+### Preview a tour or shape editor
+
+With [3D Interactions](../models_3d_interactions/README.md) enabled, open
+**Viewer** and choose **Guided exploration and shape editing**. Select
+**Try visitor tools** to check the experience before saving. Close the
+preview to return to the editor. The preview discards visitor edits.
+
 ## Place, replace or move a scene
 
 In Layout Builder, choose **Add block → 3D scene from Media**. Find the

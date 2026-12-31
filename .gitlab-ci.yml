@@ -26,6 +26,9 @@ viewer-build:
     - test -s js/vendor/vtk.js
     - test -s js/vendor/decoders/draco/draco_decoder.wasm
     - test -s js/vendor/decoders/basis/basis_transcoder.wasm
+    - npm --prefix tests/playwright ci --ignore-scripts --no-fund --no-audit
+    - tests/playwright/node_modules/.bin/playwright install --with-deps chromium --only-shell
+    - npm --prefix tests/playwright run test:scenes
 
 # Test the optional bridge against the same pinned ArcGIS release on both cores.
 phpunit:

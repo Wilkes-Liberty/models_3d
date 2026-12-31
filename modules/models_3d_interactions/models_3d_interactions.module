@@ -1,0 +1,21 @@
+<?php
+
+/**
+ * @file
+ * Adds optional tools to the native scene viewer.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Implements hook_models_3d_scene_profiles().
+ */
+function models_3d_interactions_models_3d_scene_profiles(): array {
+  return [
+    'interactions' => [
+      'label' => t('Guided exploration and shape editing'),
+      'library' => 'models_3d_interactions/tools',
+      'description' => t('Save views and annotations to create a tour. Visitors can move and reshape visible parts in their own browser. Their changes disappear when they reload the page.'),
+    ],
+  ];
+}

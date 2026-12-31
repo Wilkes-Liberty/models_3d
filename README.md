@@ -40,6 +40,14 @@ access and verification. When 3D Models for ArcGIS is enabled, open
 **Help → 3D Models for ArcGIS** (`/admin/help/models_3d_arcgis`) for
 placement in an approved scene. The instructions below also work without Help.
 
+## Guided tours and shape editing
+
+Enable [3D Interactions](modules/models_3d_interactions/README.md) to
+turn saved views and annotations into a tour. In the scene editor, open
+**Viewer**, select **Guided exploration and shape editing** and choose
+**Try visitor tools**. Visitors can reshape a local copy of a part with
+a pointer or keyboard. The published Media item stays unchanged.
+
 ## Guided anatomy scenes
 
 [3D Anatomy](modules/models_3d_anatomy/README.md) adds a site-builder workflow

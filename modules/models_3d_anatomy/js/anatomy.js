@@ -64,6 +64,8 @@
       resizeFfdViewer();
       requestDraw();
     });
+    const { makeGeometry, history, setOpacity } = Drupal.models3d.interactions;
+    let tools;
     let THREE;
     let STLLoader;
     let STLExporter;
@@ -933,19 +935,7 @@
       const transparencyValue = part('lung-transparency-value');
       if (transparencyValue) transparencyValue.textContent = `${value}%`;
       const opacity = 1 - Number(value) / 100;
-      setFaceOpacity(defaultFaceMesh, opacity);
-    }
-
-    // A translucent face must not mask the airway in the depth buffer.
-    // Draw it over the airway even when the camera changes the sort order.
-    function setFaceOpacity(mesh, opacity) {
-      if (!mesh) return;
-      const translucent = opacity < 1;
-      mesh.renderOrder = translucent ? 1 : 0;
-      mesh.material.transparent = translucent;
-      mesh.material.depthWrite = !translucent;
-      mesh.material.opacity = opacity;
-      mesh.material.needsUpdate = true;
+      setOpacity(defaultFaceMesh, opacity);
     }
 
     function updateSelectedModelOptions() {
@@ -1202,17 +1192,16 @@
     }
 
     function setFfdTransparency(value) {
-      setFaceOpacity(ffdFaceModel, 1 - Number(value) / 100);
+      setOpacity(ffdFaceModel, 1 - Number(value) / 100);
     }
 
     // Restore the actual vertices, including the original undeformed positions.
     // Recalculating from rounded control points can change an exported surface.
-    const edits = [];
-    let editIndex = -1;
+    const edits = history();
 
     function updateHistoryButtons() {
-      part('lung-undo').disabled = editIndex <= 0;
-      part('lung-redo').disabled = editIndex >= edits.length - 1;
+      part('lung-undo').disabled = !edits.can(-1);
+      part('lung-redo').disabled = !edits.can(1);
     }
 
     function updatePointLabels() {
@@ -1237,7 +1226,7 @@
         return;
       ffdLatticeMesh.updateMatrix();
       // A click on a handle without a drag must preserve Redo.
-      const current = edits[editIndex];
+      const { current } = edits;
       if (
         current &&
         current.transform.equals(ffdLatticeMesh.matrix) &&
@@ -1251,22 +1240,19 @@
       ) {
         return;
       }
-      edits.splice(editIndex + 1);
       edits.push({
         transform: ffdLatticeMesh.matrix.clone(),
         lattice: ffdLatticeGeometry.attributes.position.array.slice(),
         vertices: model.geometry.attributes.position.array.slice(),
       });
-      if (edits.length > 21) edits.shift();
-      editIndex = edits.length - 1;
       updatePointLabels();
       updateHistoryButtons();
     }
 
     function restoreEdit(step) {
-      const edit = edits[editIndex + step];
-      if (!edit || ffdTransformControls.dragging) return;
-      editIndex += step;
+      if (ffdTransformControls.dragging) return;
+      const edit = edits.move(step);
+      if (!edit) return;
       const selected = [...ffdSelectedControlPoints];
       clearFfdControlPointSelection();
       edit.transform.decompose(
@@ -1280,10 +1266,7 @@
         [model.geometry, edit.vertices],
       ].forEach(([geometry, positions]) => {
         geometry.attributes.position.array.set(positions);
-        geometry.attributes.position.needsUpdate = true;
-        geometry.computeVertexNormals();
-        geometry.computeBoundingSphere();
-        geometry.computeBoundingBox();
+        tools.refresh(geometry);
       });
       syncFfdControlPointsFromLattice();
       if (selected.length) setFfdControlPointSelection(selected);
@@ -1300,8 +1283,7 @@
     }
 
     async function updateFfdLattice() {
-      edits.length = 0;
-      editIndex = -1;
+      edits.clear();
       updateHistoryButtons();
       part('lung-ffd-accept').disabled = true;
       part('lung-move').disabled = true;
@@ -1374,8 +1356,15 @@
         ffdScene.add(point);
       }
 
-      await prepareFfdDeformation(selectedModel, center, size, buildId);
-      if (buildId !== ffdLatticeBuildId) return;
+      const bindings = await tools.prepare(
+        selectedModel,
+        center,
+        size,
+        geometry,
+        () => buildId !== ffdLatticeBuildId || lifetime.signal.aborted,
+      );
+      if (buildId !== ffdLatticeBuildId || lifetime.signal.aborted) return;
+      ffdDeformationData = bindings;
       attachFfdTransformControls();
       part('lung-points').replaceChildren(
         ...ffdControlPoints.map((point, index) => new Option('', index)),
@@ -1388,155 +1377,10 @@
       );
     }
 
-    // The supplied deformation algorithm weights each vertex against the lattice.
-    function getFfdTriangles(geometry) {
-      const position = geometry.getAttribute('position');
-      const index = geometry.getIndex();
-      const trianglesByVertex = Array.from(
-        { length: position.count },
-        () => [],
-      );
-      for (
-        let face = 0;
-        face < (index ? index.count : position.count) / 3;
-        face += 1
-      ) {
-        const offset = face * 3;
-        const vertexIndices = [0, 1, 2].map((corner) => {
-          const vertexIndex = index
-            ? index.getX(offset + corner)
-            : offset + corner;
-          return vertexIndex;
-        });
-        const { Vector3 } = THREE;
-        const vertices = vertexIndices.map((vertexIndex) =>
-          new Vector3().fromBufferAttribute(position, vertexIndex),
-        );
-        trianglesByVertex[vertexIndices[0]].push([
-          vertices[0],
-          vertices[1],
-          vertices[2],
-        ]);
-        trianglesByVertex[vertexIndices[1]].push([
-          vertices[1],
-          vertices[2],
-          vertices[0],
-        ]);
-        trianglesByVertex[vertexIndices[2]].push([
-          vertices[2],
-          vertices[0],
-          vertices[1],
-        ]);
-      }
-      return trianglesByVertex;
-    }
-
-    function calculateFfdWeight(vertex, boundaryVertex, triangles) {
-      let weight = 0;
-      triangles.forEach((triangle) => {
-        const vectors = triangle.map((point) =>
-          point.clone().sub(vertex).normalize(),
-        );
-        const angle = (first, second) =>
-          Math.acos(THREE.MathUtils.clamp(first.dot(second), -1, 1));
-        const a = angle(vectors[1], vectors[2]);
-        const b = angle(vectors[0], vectors[1]);
-        const c = angle(vectors[2], vectors[0]);
-        const cross01 = vectors[0].clone().cross(vectors[1]);
-        const normal = vectors[1].clone().cross(vectors[2]).normalize();
-        const cross20 = vectors[2].clone().cross(vectors[0]);
-        weight +=
-          (a +
-            (cross01.dot(normal) * b) / Math.max(cross01.length(), 1e-8) +
-            (cross20.dot(normal) * c) / Math.max(cross20.length(), 1e-8)) /
-          Math.max(vectors[0].dot(normal) * 2, 1e-8);
-      });
-      return weight / Math.max(vertex.distanceTo(boundaryVertex), 1e-8);
-    }
-
-    async function prepareFfdDeformation(mesh, center, size, buildId) {
-      mesh.updateWorldMatrix(true, false);
-      const trianglesByVertex = getFfdTriangles(ffdLatticeGeometry);
-      const latticeVertices = [];
-      for (
-        let index = 0;
-        index < ffdLatticeGeometry.getAttribute('position').count;
-        index += 1
-      ) {
-        latticeVertices.push(
-          new THREE.Vector3().fromBufferAttribute(
-            ffdLatticeGeometry.getAttribute('position'),
-            index,
-          ),
-        );
-      }
-      const position = mesh.geometry.getAttribute('position');
-      const box = new THREE.Box3().setFromCenterAndSize(center, size);
-      for (let index = 0; index < position.count; index += 1) {
-        if (buildId !== ffdLatticeBuildId) return;
-        const originalWorld = mesh.localToWorld(
-          new THREE.Vector3().fromBufferAttribute(position, index),
-        );
-        if (!box.containsPoint(originalWorld)) {
-          ffdDeformationData.push(null);
-        } else {
-          const weights = latticeVertices.map((boundaryVertex, boundaryIndex) =>
-            calculateFfdWeight(
-              originalWorld,
-              boundaryVertex,
-              trianglesByVertex[boundaryIndex],
-            ),
-          );
-          const sum = weights.reduce((total, value) => total + value, 0);
-          ffdDeformationData.push({
-            mesh,
-            vertexIndex: index,
-            weights: weights.map((value) => value / Math.max(sum, 1e-8)),
-          });
-        }
-        if (index % 100 === 99) {
-          // Yield between batches so pointer and keyboard input stay responsive.
-          // eslint-disable-next-line no-await-in-loop
-          await new Promise((resolve) => {
-            setTimeout(resolve, 0);
-          });
-        }
-      }
-    }
-
     function updateFfdDeformedGeometry() {
-      // Selected points are reparented while dragging. Use world coordinates
-      // so keyboard and pointer changes deform the same vertices.
-      const latticeVertices = ffdControlPoints.map((point) =>
-        point.getWorldPosition(new THREE.Vector3()),
-      );
-      ffdDeformationData.forEach((data) => {
-        if (!data) return;
-        const worldPosition = new THREE.Vector3();
-        data.weights.forEach((weight, index) =>
-          worldPosition.add(
-            latticeVertices[index].clone().multiplyScalar(weight),
-          ),
-        );
-        const localPosition = data.mesh.worldToLocal(worldPosition);
-        data.mesh.geometry
-          .getAttribute('position')
-          .setXYZ(
-            data.vertexIndex,
-            localPosition.x,
-            localPosition.y,
-            localPosition.z,
-          );
-        data.mesh.geometry.getAttribute('position').needsUpdate = true;
-      });
       const mesh = ffdModels[ffdSelectedModel - 1];
-      if (mesh) {
-        mesh.geometry.computeVertexNormals();
-        mesh.geometry.computeBoundingBox();
-        mesh.geometry.computeBoundingSphere();
-        const normalAttribute = mesh.geometry.getAttribute('normal');
-        if (normalAttribute) normalAttribute.needsUpdate = true;
-      }
+      if (mesh && ffdDeformationData.length)
+        tools.deform(mesh, ffdDeformationData, ffdControlPoints);
     }
 
     function syncFfdControlPointsFromLattice() {
@@ -1714,7 +1558,7 @@
       ffdTransformControls.setSize(0.9);
       ffdTransformControls.addEventListener('dragging-changed', (event) => {
         ffdControls.enabled = !event.value;
-        if (!event.value && editIndex >= 0) recordEdit();
+        if (!event.value && edits.current) recordEdit();
       });
       ffdTransformControls.addEventListener('objectChange', () => {
         if (ffdSelectedControlPoints.length) {
@@ -1901,6 +1745,7 @@
       ]);
       if (lifetime.signal.aborted) return;
       THREE = three;
+      tools = makeGeometry(THREE);
       STLLoader = stl?.STLLoader;
       STLExporter = exporter?.STLExporter;
       OBJLoader = obj.OBJLoader;

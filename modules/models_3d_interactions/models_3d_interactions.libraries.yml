@@ -1,0 +1,9 @@
+tools:
+  js:
+    js/interactions.js: {}
+  css:
+    component:
+      css/interactions.css: {}
+  dependencies:
+    - models_3d/interaction_geometry
+    - models_3d_scene/scene

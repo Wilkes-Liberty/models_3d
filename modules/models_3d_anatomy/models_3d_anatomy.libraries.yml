@@ -7,3 +7,4 @@ anatomy:
   dependencies:
     - core/drupal
     - core/once
+    - models_3d/interaction_geometry

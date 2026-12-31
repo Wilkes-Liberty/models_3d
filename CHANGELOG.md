@@ -1,5 +1,13 @@
 # 3D Models changes
 
+## Unreleased
+
+[Issue #14](https://git.drupalcode.org/project/models_3d/-/work_items/14)
+adds optional [3D Interactions](modules/models_3d_interactions/README.md).
+Editors can preview guided tours and shape controls before publishing a
+scene. Visitors can experiment with individual parts and undo their edits.
+Existing scenes keep their selected profiles.
+
 ## 1.1.0
 
 [Issue #12](https://git.drupalcode.org/project/models_3d/-/work_items/12)

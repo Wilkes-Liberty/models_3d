@@ -13,6 +13,12 @@
  * geometry. Set the profile ID and initial part settings for a match. Keep
  * this callback deterministic, as it also runs when verifying eligibility.
  *
+ * For controls inside the standard viewer, set library to a Drupal library
+ * and description to a translated hint for the editor. A provider registers
+ * its panel factory in Drupal.models3d.sceneTools using the profile ID.
+ * Only eligible profiles can attach a library. Uploaded manifests supply
+ * an ID, never a script or library path.
+ *
  * The build callback receives the saved manifest, protected part URLs keyed
  * by file name and the digest map. Return a Drupal render array. Recheck
  * support before rendering and use the supplied URLs for geometry.

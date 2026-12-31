@@ -112,6 +112,7 @@
     const localBounds = new Map();
     const surface = new Map();
     let frame;
+    let tools;
     signal.addEventListener(
       'abort',
       () => {
@@ -254,6 +255,7 @@
       } else renderer.clippingPlanes = [];
       percent.textContent = `${Math.round(view.zoom * 100)}%`;
       renderer.render(scene, camera);
+      tools?.draw?.();
       marker.hidden = true;
       if (activeNote && objects.get(activeNote.part)?.visible) {
         const center = new T.Box3()
@@ -526,6 +528,7 @@
       tabs.forEach(({ choice }, key) =>
         choice.setAttribute('aria-pressed', String(key === currentTab)),
       );
+      tools?.leave?.();
       panel.replaceChildren();
       tabs.get(currentTab).paint();
       panel.scrollTop = 0;
@@ -869,20 +872,32 @@
       });
     }
 
+    function showView(item) {
+      view = { ...item, pan: [...item.pan] };
+      activeNote = undefined;
+      highlight = false;
+      update();
+      status.textContent = Drupal.t('Showing @view.', { '@view': item.label });
+    }
+
+    function showNote(item) {
+      selected = item.part;
+      highlight = true;
+      activeNote = item;
+      const part = find(item.part);
+      if (!edit && manifest.controls.parts) part.visible = true;
+      status.textContent = part.visible
+        ? item.label
+        : Drupal.t('Show this part to see its marker.');
+      update();
+    }
+
     function extrasPanel() {
       if (edit || (manifest.controls.views && manifest.views.length)) {
         const views = details(panel, Drupal.t('Saved views'), true);
         manifest.views.forEach((item, index) => {
           const row = el(views, 'div', 'item');
-          button(row, item.label, () => {
-            view = { ...item, pan: [...item.pan] };
-            activeNote = undefined;
-            highlight = false;
-            update();
-            status.textContent = Drupal.t('Showing @view.', {
-              '@view': item.label,
-            });
-          });
+          button(row, item.label, () => showView(item));
           if (edit)
             button(row, Drupal.t('Remove'), () => {
               manifest.views.splice(index, 1);
@@ -919,16 +934,7 @@
         manifest.notes.forEach((item, index) => {
           const row = el(notes, 'div', 'item');
           const part = find(item.part);
-          button(row, `${index + 1}. ${part.label}`, () => {
-            selected = item.part;
-            highlight = true;
-            activeNote = item;
-            if (!edit && manifest.controls.parts) part.visible = true;
-            status.textContent = part.visible
-              ? item.label
-              : Drupal.t('Show this part to see its marker.');
-            update();
-          });
+          button(row, `${index + 1}. ${part.label}`, () => showNote(item));
           if (edit)
             button(row, Drupal.t('Remove'), () => {
               manifest.notes.splice(index, 1);
@@ -1100,7 +1106,52 @@
       }
     }
 
+    // Preview a disposable visitor session. The parent form and its undo
+    // history stay untouched, even if the preview is closed during loading.
+    function previewTools() {
+      const dialog = el(root, 'dialog', 'dialog');
+      dialog.setAttribute('aria-label', Drupal.t('Visitor preview'));
+      const controller = new AbortController();
+      const close = () => {
+        controller.abort();
+        dialog.remove();
+      };
+      signal.addEventListener('abort', close, {
+        once: true,
+        signal: controller.signal,
+      });
+      dialog.addEventListener('close', close, { once: true });
+      button(dialog, Drupal.t('Close preview'), () => dialog.close());
+      const message = el(dialog, 'p', 'status', Drupal.t('Loading scene…'));
+      message.setAttribute('role', 'status');
+      dialog.showModal();
+      build(
+        dialog,
+        { ...config, edit: false, manifest: structuredClone(manifest) },
+        controller,
+        message,
+      ).catch(() => {
+        if (controller.signal.aborted) return;
+        message.textContent = Drupal.t(
+          'Preview unavailable. Close the preview and check the model files.',
+        );
+        controller.abort();
+      });
+    }
+
     function settingsPanel() {
+      let hint;
+      let previewButton;
+      function explain() {
+        hint.textContent =
+          config.descriptions?.[manifest.profile] ||
+          Drupal.t(
+            'The editor shows the assembled geometry. Additional interactions appear on the saved page.',
+          );
+        previewButton.hidden = !Drupal.models3d.sceneTools?.has(
+          manifest.profile,
+        );
+      }
       select(
         panel,
         Drupal.t('Interaction profile'),
@@ -1109,16 +1160,16 @@
         (profile) => {
           manifest.profile = profile;
           sync();
+          explain();
         },
       );
-      el(
+      hint = el(panel, 'p', 'hint');
+      previewButton = button(
         panel,
-        'p',
-        'hint',
-        Drupal.t(
-          'The editor shows the assembled geometry. Additional interactions appear on the saved page.',
-        ),
+        Drupal.t('Try visitor tools'),
+        previewTools,
       );
+      explain();
       el(panel, 'strong', '', Drupal.t('Visitor controls'));
       const labels = {
         parts: Drupal.t('Show and hide parts'),
@@ -1153,6 +1204,40 @@
       tab('extras', Drupal.t('Views & notes'), extrasPanel);
     if (edit) tab('suggestions', Drupal.t('Suggestions'), suggestionsPanel);
     if (edit) tab('settings', Drupal.t('Viewer'), settingsPanel);
+    const factory = !edit && Drupal.models3d.sceneTools?.get(manifest.profile);
+    if (factory) {
+      tools = factory({
+        T,
+        panel,
+        stage,
+        camera,
+        status,
+        signal,
+        manifest,
+        objects,
+        tab,
+        button,
+        el,
+        select,
+        field,
+        details,
+        queue,
+        update,
+        showView,
+        showNote,
+        selection: () => selected,
+        selectPart(file) {
+          selected = file;
+          activeNote = undefined;
+          highlight = true;
+          update();
+        },
+        refreshBounds(file, bounds) {
+          localBounds.set(file, bounds);
+          update();
+        },
+      });
+    }
     if (!tabs.size) {
       aside.remove();
       shell.classList.add('msc-single');
