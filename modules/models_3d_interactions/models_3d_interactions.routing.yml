@@ -1,0 +1,7 @@
+models_3d_interactions.settings:
+  path: '/admin/config/media/models-3d/interactions'
+  defaults:
+    _form: '\Drupal\models_3d_interactions\Form\InteractionSettings'
+    _title: '3D interaction profiles'
+  requirements:
+    _permission: 'administer 3d interaction profiles'

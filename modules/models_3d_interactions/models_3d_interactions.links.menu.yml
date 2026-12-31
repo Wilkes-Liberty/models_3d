@@ -1,0 +1,5 @@
+models_3d_interactions.settings:
+  title: '3D interaction profiles'
+  description: 'Review source archives, link higher resolution parts and manage interaction profiles.'
+  route_name: models_3d_interactions.settings
+  parent: system.admin_config_media

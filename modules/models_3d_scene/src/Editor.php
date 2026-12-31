@@ -82,11 +82,18 @@ final class Editor {
       '#type' => 'file',
       '#title' => t('Scene ZIP'),
       '#attributes' => ['accept' => '.zip'],
-      '#description' => t('A standard ZIP can contain up to 95 OBJ or STL parts and 96 entries in total, including folders. You can include scene.json, MTL materials and PNG or JPEG textures. The viewer uses part colors. It keeps materials and images in the private original. The limits are @limit compressed and 96 MiB expanded. Include only files cleared for everyone who can view the scene. Hidden parts are still accessible.', ['@limit' => ByteSizeMarkup::create(max(0, $limit))]),
+      '#description' => t('Choose the original ZIP, then select Preview parts. Drupal recognizes approved models automatically. Maximum size @limit.', ['@limit' => ByteSizeMarkup::create(max(0, $limit))]),
+    ];
+    $form['source']['requirements'] = [
+      '#type' => 'details',
+      '#title' => t('File requirements and approved models'),
+      'limits' => [
+        '#markup' => t('<p>A standard ZIP can contain up to 95 OBJ or STL parts and 96 entries including folders. The expanded limit is 96 MiB. Drupal keeps materials, textures and other supported files in the original ZIP and displays part colors.</p>'),
+      ],
     ];
     foreach (Packages::profiles() as $profile) {
       foreach ($profile['source_archives'] ?? [] as $source) {
-        $form['source']['originals'][] = [
+        $form['source']['requirements']['originals'][] = [
           '#markup' => t('<p>You can upload the approved @name ZIP unchanged. Its @count entries are allowed under a separate review. Keep every file and folder in place. Drupal preserves the original and displays @parts approved parts. Uploaded scripts never run.</p>', [
             '@name' => $source['label'],
             '@count' => $source['entries'],
@@ -95,6 +102,9 @@ final class Editor {
         ];
       }
     }
+    $form['source']['audience'] = [
+      '#markup' => t('<p>Include only files cleared for everyone who can view the scene. Visitors can access hidden parts.</p>'),
+    ];
     $form['source']['scene_models'] = [
       '#type' => 'entity_autocomplete',
       '#title' => t('Or choose existing public 3D models'),
@@ -215,6 +225,7 @@ final class Editor {
       '#type' => 'details',
       '#title' => $incomplete ? t('Review missing or empty files') : t('Review supporting files'),
       '#open' => (bool) $incomplete,
+      '#attributes' => ['class' => ['msc-inventory']],
       '#weight' => -1,
       'summary' => [
         '#markup' => t('Found @materials material files and @textures images. The viewer uses part colors. It does not load external files.', [

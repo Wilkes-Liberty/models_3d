@@ -44,7 +44,7 @@ async function setup(p, interactions = false) {
       return r.fulfill({
         contentType: 'text/html',
         body: `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><link rel="stylesheet" href="/scene.css"><body>
-        <form><input type="hidden" name="scene_manifest"><div class="models-3d-scene"></div></form>
+        <form><textarea name="scene_description" aria-label="Text alternative"></textarea><input type="hidden" name="scene_manifest"><div class="models-3d-scene"></div></form>
         <script>
         const Drupal={behaviors:{},t:(s,args={})=>Object.entries(args).reduce((a,[k,v])=>a.replaceAll(k,v),s)}, once=(name,els)=>els; once.remove=once;
         const orig = HTMLCanvasElement.prototype.getContext;
@@ -104,10 +104,11 @@ async function setup(p, interactions = false) {
     return r.abort();
   });
   const btn = (name) => p.getByRole('button', { name, exact: true });
-  const show = async (manifest, edit = true) => {
+  const show = async (manifest, edit = true, review = null) => {
     const config = {
       manifest,
       edit,
+      review,
       vendor: '/vendor/',
       profiles: {
         standard: 'Default',
@@ -267,7 +268,7 @@ test('Scene framing, saved views and undo survive extreme transforms', async ({
   assert.deepEqual(errors, []);
 });
 
-test('A sculpture can be toured and reshaped without an anatomy profile', async ({
+test('A sculpture can be toured and reshaped without a composite profile', async ({
   page: p,
 }) => {
   const { errors, btn, show } = await setup(p, true);
@@ -412,5 +413,41 @@ test('Try a two-part STL assembly, drag a corner and leave the saved scene intac
   assert.equal(await p.locator('canvas').count(), 1);
   await btn('Undo').click();
   assert.equal(JSON.parse(await field.inputValue()).profile, 'standard');
+  assert.deepEqual(errors, []);
+});
+
+test('Pre-save checks distinguish source problems and reversible improvements', async ({
+  page: p,
+}) => {
+  const { show, btn, errors } = await setup(p, true);
+  const m = scene([part('West', [0, 0, 0], 1), part('East', [2, 0, 0], 1)]);
+  m.controls.views = false;
+  const hidden = p.locator('[name=scene_manifest]');
+  await show(m, true, { empty: 1, materials: 2, textures: 3 });
+  const before = await hidden.inputValue();
+  const checks = p.locator('.msc-checks');
+  assert.equal(await btn('Review scene').count(), 1);
+  assert.match(await checks.innerText(), /text alternative/i);
+  await btn('Review scene').click();
+  const panel = p.locator('.msc-panel');
+  assert.match(await panel.innerText(), /Empty files: 1/);
+  assert.match(await panel.innerText(), /Missing material references: 2/);
+  assert.match(await panel.innerText(), /Missing texture references: 3/);
+  await btn('Add text alternative').click();
+  const description = p.getByRole('textbox', { name: 'Text alternative' });
+  assert.ok(await description.evaluate((el) => el === document.activeElement));
+  await description.fill('Two supports hold the bridge.');
+  assert.doesNotMatch(await checks.innerText(), /text alternative/i);
+  assert.equal(await hidden.inputValue(), before);
+  await btn('Add front, side and top views').click();
+  await btn('Show saved views').click();
+  assert.ok(JSON.parse(await hidden.inputValue()).controls.views);
+  await btn('Use guided exploration').click();
+  assert.equal(JSON.parse(await hidden.inputValue()).profile, 'interactions');
+  for (let j = 0; j < 3; j++) await btn('Undo').click();
+  assert.equal(await hidden.inputValue(), before);
+  assert.equal(await description.inputValue(), 'Two supports hold the bridge.');
+  await show(m, false);
+  assert.equal(await checks.count(), 0);
   assert.deepEqual(errors, []);
 });

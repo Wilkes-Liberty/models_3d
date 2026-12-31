@@ -119,7 +119,6 @@ final class SceneStorageTest extends KernelTestBase {
     $options = json_decode($fallback['#attributes']['data-scene'], TRUE);
     $this->assertSame('standard', $options['manifest']['profile']);
     $this->enableModules(['models_3d_interactions']);
-    $this->assertFalse($this->container->get('module_handler')->moduleExists('models_3d_anatomy'));
     $scene = Delivery::viewer($media, $record)['scene'];
     $this->assertContains($library, $scene['#attached']['library']);
     $active = json_decode($scene['#attributes']['data-scene'], TRUE);

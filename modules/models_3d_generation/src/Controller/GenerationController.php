@@ -84,7 +84,7 @@ final class GenerationController implements ContainerInjectionInterface {
     }
     $session = $request->getSession();
     $jobs = $session->get('models_3d_generation.jobs', []);
-    $service = $provider->protocol . ':' . $provider->endpoint;
+    $service = $provider->identity();
     if ($action === 'create') {
       $query = $this->dimensions($request);
     }

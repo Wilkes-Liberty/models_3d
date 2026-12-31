@@ -34,11 +34,11 @@ or a remote service.
    part, even a hidden one. Remove restricted material before import.
    A private page alone cannot restrict a published Media item.
 
-For a respiratory dataset with a reviewed inventory, enable
-[3D Anatomy](../models_3d_anatomy/README.md) and approve its JSON file
-before selecting the original ZIP. The standard scene editor and block
-remain the same. Optional [3D Model Generation](../models_3d_generation/README.md)
-has separate service settings and permissions.
+For models with a choice of shapes and editable components, enable
+[3D Interactions](../models_3d_interactions/PROFILES.md). An authorized
+administrator approves each inventory once. Editors can then upload the
+unchanged ZIP. The scene editor selects the matching controls automatically.
+Choose **Try interactive model** to check them before saving.
 
 ## Dedicated scene directory
 
@@ -92,6 +92,10 @@ files. Drupal needs the module in order to remove those files safely.
    image may change the intended appearance. Ask the creator for the
    matching file and preview a new copy, or continue with part colors.
    The private preview expires after two hours.
+   Select **Review scene** to check missing files, jump to the text
+   alternative or explore suggestions. **Review file paths** opens the
+   inventory when references are missing. Counts refer to references,
+   so a single missing file may affect many parts.
 4. In **Parts**, select a part by name or click it in the preview.
    Use **Edit part** to change its label, group, position, orientation,
    scale, color or opacity. **Live preview** updates with each change.
@@ -101,6 +105,10 @@ files. Drupal needs the module in order to remove those files safely.
 5. In **Suggestions**, try the front, side and top angles without saving
    them. Use **Restore angle** to return. Add all three if they help your
    audience, or use **Views & notes** to save a custom angle or annotation.
+   If visitor controls are hidden, select **Show saved views** or **Show
+   annotations**. With [3D Interactions](../models_3d_interactions/README.md)
+   enabled, a standard scene with views or notes can also offer **Use
+   guided exploration**. This suggestion leaves approved profiles alone.
    Use **Undo** or **Redo** to review the effect of a change. In
    **Viewer**, choose the controls available to visitors. A compatible
    interaction profile can add specialized controls on the saved page.
@@ -161,9 +169,11 @@ and 24 annotations. Geometry and settings are validated again on save.
 
 ## Preserve a reviewed application archive
 
-When an archive also contains an application, ask a developer to register
-its exact digest and mesh inventory in a site module using the
-[interaction profile hook](models_3d_scene.api.php). A reviewed source
+For an archive that includes an application, ask the model owner for an
+[interaction profile](../models_3d_interactions/PROFILES.md) describing
+the geometry. Approve its digest and inventory in Drupal. The viewer uses
+the approved files and controls. For a different interface, developers
+can use the [interaction profile hook](models_3d_scene.api.php). A reviewed source
 may have up to 256 entries, including folders. The scanner checks the
 ZIP and each nonempty file. Empty supporting files are reported. Every
 nonempty OBJ and STL must match the inventory and pass validation. The

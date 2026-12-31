@@ -1,0 +1,6 @@
+guidance:
+  js:
+    js/upload-guidance.js: {}
+  dependencies:
+    - core/drupal
+    - core/once

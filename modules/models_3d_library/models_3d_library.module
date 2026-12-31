@@ -1,0 +1,37 @@
+<?php
+
+/**
+ * @file
+ * Provides upload guidance for reusable 3D model Media.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Form\FormStateInterface;
+
+/**
+ * Implements hook_field_widget_complete_WIDGET_TYPE_form_alter().
+ */
+function models_3d_library_field_widget_complete_models_3d_upload_form_alter(array &$form, FormStateInterface $form_state, array $context): void {
+  $items = $context['items'];
+  $entity = $items->getEntity();
+  if ($context['default'] || $entity->getEntityTypeId() !== 'media'
+    || $entity->bundle() !== 'model' || $items->getName() !== 'field_model_file') {
+    return;
+  }
+  $scene = \Drupal::moduleHandler()->moduleExists('models_3d_scene')
+    && \Drupal::entityTypeManager()->getAccessControlHandler('media')->createAccess('model_scene');
+  $form['#attributes']['data-model-guidance'] = $scene ? 'scene' : 'single';
+  $form['#attached']['library'][] = 'models_3d_library/guidance';
+  // Keep the live region outside the managed file's AJAX replacement.
+  $form['guidance'] = [
+    '#type' => 'html_tag',
+    '#tag' => 'div',
+    '#attributes' => [
+      'class' => ['description'],
+      'role' => 'status',
+      'data-model-hint' => '',
+    ],
+    '#weight' => 10,
+  ];
+}

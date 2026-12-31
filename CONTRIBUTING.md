@@ -12,7 +12,7 @@ Keep credentials, user data and private site details out of reports.
 
 ## Submit a change
 
-1. Start from the latest `1.x` and use a topic branch referencing the issue.
+1. Start from the latest `2.x` and use a topic branch referencing the issue.
 2. Follow [Drupal coding standards](https://www.drupal.org/docs/develop/standards).
    Cover changed behavior with a regression test. Check permissions, cache
    invalidation and keyboard access where relevant.
@@ -30,7 +30,7 @@ Keep credentials, user data and private site details out of reports.
    npm --prefix "$module/tests/playwright" test
    ```
 
-4. Open a pull request against `1.x`. Link the Drupal.org issue, explain
+4. Open a pull request against `2.x`. Link the Drupal.org issue, explain
    the change and record what you tested. Include upgrade steps for changes
    to saved configuration. Drupal.org runs the full module pipeline.
 

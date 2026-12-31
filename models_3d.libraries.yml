@@ -20,11 +20,3 @@ gltf:
     js/gltf.js: {}
   dependencies:
     - models_3d/model_bytes
-
-# Both profiles ship in this package. The shared runtime is available to
-# existing viewers without enabling additional profiles on upgrade.
-interaction_geometry:
-  js:
-    modules/models_3d_interactions/js/geometry.js: {}
-  dependencies:
-    - core/drupal

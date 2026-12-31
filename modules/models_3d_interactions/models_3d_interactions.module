@@ -7,15 +7,48 @@
 
 declare(strict_types=1);
 
+use Drupal\models_3d_interactions\InteractionProfile;
+
 /**
  * Implements hook_models_3d_scene_profiles().
  */
 function models_3d_interactions_models_3d_scene_profiles(): array {
-  return [
+  $profiles = [
     'interactions' => [
       'label' => t('Guided exploration and shape editing'),
       'library' => 'models_3d_interactions/tools',
       'description' => t('Save views and annotations to create a tour. Visitors can move and reshape visible parts in their own browser. Their changes disappear when they reload the page.'),
+    ],
+  ];
+  $entries = \Drupal::config('models_3d_interactions.settings')->get('profiles');
+  foreach (is_array($entries) ? $entries : [] as $entry) {
+    if (!is_array($entry)) {
+      continue;
+    }
+    try {
+      $profile = new InteractionProfile(
+        $entry,
+        \Drupal::currentUser(),
+        \Drupal::service('entity.repository'),
+        \Drupal::moduleHandler(),
+      );
+      $profiles[$profile->id()] = $profile->definition();
+    }
+    catch (\InvalidArgumentException) {
+      // A malformed deployment must never authorize a source archive.
+      continue;
+    }
+  }
+  return $profiles;
+}
+
+/**
+ * Implements hook_theme().
+ */
+function models_3d_interactions_theme(): array {
+  return [
+    'models_3d_composite' => [
+      'variables' => ['options' => []],
     ],
   ];
 }

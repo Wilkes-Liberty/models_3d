@@ -19,6 +19,10 @@
  * Only eligible profiles can attach a library. Uploaded manifests supply
  * an ID, never a script or library path.
  *
+ * An optional preview callback accepts the same arguments as build, using
+ * temporary editor URLs. Return a render array with no external actions and
+ * a button marked data-part="launch" for the disposable preview dialog.
+ *
  * The build callback receives the saved manifest, protected part URLs keyed
  * by file name and the digest map. Return a Drupal render array. Recheck
  * support before rendering and use the supplied URLs for geometry.

@@ -487,6 +487,19 @@
     let committed = JSON.stringify(manifest);
     let undoButton;
     let redoButton;
+    let updateProfile;
+    let reviewSummary;
+    const description = edit
+      ? root.closest('form')?.querySelector('[name="scene_description"]')
+      : null;
+    const needsText = () => description && !description.value.trim();
+    const canGuide = () =>
+      manifest.profile === 'standard' &&
+      profiles.interactions &&
+      Drupal.models3d.sceneTools?.has('interactions') &&
+      (manifest.views.length || manifest.notes.length);
+    const source = config.review || {};
+    const incomplete = source.empty || source.materials || source.textures;
     function sync(final = true) {
       if (edit) {
         const current = JSON.stringify(manifest);
@@ -496,6 +509,8 @@
           compare.textContent = Drupal.t('Compare original settings');
           status.textContent = Drupal.t('Showing your current settings.');
         }
+        updateProfile?.();
+        reviewSummary?.();
         hidden.value = current;
         root.dataset.scene = JSON.stringify({ ...config, manifest });
         if (final && committed !== current) {
@@ -976,6 +991,54 @@
     }
 
     function suggestionsPanel() {
+      if (incomplete) {
+        el(panel, 'strong', '', Drupal.t('Check your source files'));
+        if (source.empty)
+          el(
+            panel,
+            'p',
+            'hint',
+            Drupal.t('Empty files: @count', { '@count': source.empty }),
+          );
+        if (source.materials)
+          el(
+            panel,
+            'p',
+            'hint',
+            Drupal.t('Missing material references: @count', {
+              '@count': source.materials,
+            }),
+          );
+        if (source.textures)
+          el(
+            panel,
+            'p',
+            'hint',
+            Drupal.t('Missing texture references: @count', {
+              '@count': source.textures,
+            }),
+          );
+        el(
+          panel,
+          'p',
+          'hint',
+          Drupal.t(
+            'The preview uses part colors. Check the missing paths before using the model. To supply missing files, preview a corrected copy of the ZIP.',
+          ),
+        );
+        const inventory = root.closest('form')?.querySelector('.msc-inventory');
+        if (inventory)
+          button(panel, Drupal.t('Review file paths'), () => {
+            inventory.open = true;
+            inventory.querySelector('summary')?.focus();
+            inventory.scrollIntoView({ block: 'start' });
+          });
+      }
+      if (needsText())
+        button(panel, Drupal.t('Add text alternative'), () => {
+          description.focus();
+          description.scrollIntoView({ block: 'center' });
+        });
       el(panel, 'strong', '', Drupal.t('Optional improvements'));
       el(
         panel,
@@ -997,6 +1060,27 @@
         });
         return choice;
       };
+      if (manifest.views.length && !manifest.controls.views)
+        add(Drupal.t('Show saved views'), () => {
+          manifest.controls.views = true;
+        });
+      if (manifest.notes.length && !manifest.controls.notes)
+        add(Drupal.t('Show annotations'), () => {
+          manifest.controls.notes = true;
+        });
+      if (canGuide()) {
+        el(
+          panel,
+          'p',
+          'hint',
+          Drupal.t(
+            'Let visitors step through your saved views and notes and explore individual parts.',
+          ),
+        );
+        add(Drupal.t('Use guided exploration'), () => {
+          manifest.profile = 'interactions';
+        });
+      }
       if (!manifest.views.length) {
         el(
           panel,
@@ -1093,6 +1177,8 @@
       if (
         manifest.views.length &&
         manifest.notes.length &&
+        manifest.controls.views &&
+        manifest.controls.notes &&
         !duplicates.length
       ) {
         el(
@@ -1139,12 +1225,77 @@
       });
     }
 
+    if (edit) {
+      const templates = new Map(
+        Array.from(root.querySelectorAll('template[data-profile]'), (node) => [
+          node.dataset.profile,
+          node,
+        ]),
+      );
+      if (templates.size) {
+        const choice = el(preview, 'div', 'choice');
+        const name = el(choice, 'strong');
+        button(
+          choice,
+          Drupal.t('Try interactive model'),
+          () => {
+            const content = templates.get(manifest.profile);
+            if (!content) return;
+            const dialog = el(document.body, 'dialog', 'model-preview');
+            dialog.setAttribute(
+              'aria-label',
+              Drupal.t('Interactive model preview'),
+            );
+            const close = button(dialog, Drupal.t('Close preview'), () =>
+              dialog.close(),
+            );
+            const container = el(dialog, 'div');
+            container.append(content.content.cloneNode(true));
+            const dispose = () => {
+              signal.removeEventListener('abort', dispose);
+              if (!dialog.isConnected) return;
+              Drupal.detachBehaviors(container);
+              dialog.remove();
+            };
+            signal.addEventListener('abort', dispose, { once: true });
+            dialog.addEventListener('close', dispose, { once: true });
+            dialog.showModal();
+            Drupal.attachBehaviors(container);
+            container.querySelector('[data-part="launch"]')?.click();
+            close.focus({ preventScroll: true });
+          },
+          'primary',
+        );
+        el(
+          choice,
+          'span',
+          'hint',
+          Drupal.t(
+            'Try the controls without changing the scene. Online generation is off in this preview.',
+          ),
+        );
+        updateProfile = () => {
+          choice.hidden = !templates.has(manifest.profile);
+          name.textContent = Drupal.t('@name is ready.', {
+            '@name': profiles[manifest.profile],
+          });
+        };
+      }
+    }
+
     function settingsPanel() {
       let hint;
       let previewButton;
       function explain() {
         hint.textContent =
           config.descriptions?.[manifest.profile] ||
+          (profiles[manifest.profile] &&
+          root.querySelector('template[data-profile]') &&
+          !['standard', 'interactions'].includes(manifest.profile)
+            ? Drupal.t(
+                'Choose Try interactive model above the preview to check the visitor controls. Changes to the standard scene do not alter the approved model.',
+              )
+            : '') ||
           Drupal.t(
             'The editor shows the assembled geometry. Additional interactions appear on the saved page.',
           );
@@ -1202,7 +1353,43 @@
       (manifest.controls.notes && manifest.notes.length)
     )
       tab('extras', Drupal.t('Views & notes'), extrasPanel);
-    if (edit) tab('suggestions', Drupal.t('Suggestions'), suggestionsPanel);
+    if (edit) {
+      tab('suggestions', Drupal.t('Suggestions'), suggestionsPanel);
+      const checks = el(preview, 'div', 'checks');
+      const message = el(checks, 'span', 'hint');
+      message.setAttribute('aria-live', 'polite');
+      button(checks, Drupal.t('Review scene'), () => {
+        currentTab = 'suggestions';
+        renderSidebar();
+        panel.setAttribute('tabindex', '-1');
+        panel.focus();
+      });
+      reviewSummary = () => {
+        const items = [];
+        if (incomplete) items.push(Drupal.t('Check missing or empty files.'));
+        if (needsText()) items.push(Drupal.t('Add a text alternative.'));
+        if (
+          !manifest.views.length ||
+          !manifest.notes.length ||
+          canGuide() ||
+          !manifest.controls.views ||
+          !manifest.controls.notes
+        )
+          items.push(Drupal.t('Optional improvements are available.'));
+        const text =
+          items.join(' ') || Drupal.t('Review your scene before saving.');
+        if (message.textContent !== text) message.textContent = text;
+      };
+      reviewSummary();
+      description?.addEventListener(
+        'input',
+        () => {
+          reviewSummary();
+          if (currentTab === 'suggestions') renderSidebar();
+        },
+        { signal },
+      );
+    }
     if (edit) tab('settings', Drupal.t('Viewer'), settingsPanel);
     const factory = !edit && Drupal.models3d.sceneTools?.get(manifest.profile);
     if (factory) {

@@ -48,14 +48,20 @@ turn saved views and annotations into a tour. In the scene editor, open
 **Try visitor tools**. Visitors can reshape a local copy of a part with
 a pointer or keyboard. The published Media item stays unchanged.
 
-## Guided anatomy scenes
+## Models with variants and editable parts
 
-[3D Anatomy](modules/models_3d_anatomy/README.md) adds a site-builder workflow
-for reviewed respiratory inventories. It uses [3D Model Scenes](modules/models_3d_scene/README.md)
-and [Upload Guard](https://www.drupal.org/project/upload_guard). Visitors can
-inspect and reshape parts without contacting a service. Optional
-[3D Model Generation](modules/models_3d_generation/README.md) adds controlled
-service requests and STL export. Both submodules are off by default.
+A site administrator can [approve a model profile](modules/models_3d_interactions/PROFILES.md)
+once. Editors upload the unchanged ZIP, select **Preview parts** and choose
+**Try interactive model**. Drupal matches the files to their approved
+controls. Add a text alternative and save the Media item. Choose **3D scene
+from Media** to place it on a page.
+
+[3D Interactions](modules/models_3d_interactions/README.md) supports
+different outer shapes, adjustable features, editable parts and optional
+high-resolution detail. [3D Model Generation](modules/models_3d_generation/README.md)
+adds a separate, permission-controlled service for generating surfaces.
+Both are optional. Read the [upgrade instructions](UPGRADE.md) before
+replacing a 1.x installation.
 
 ## Install
 
@@ -142,6 +148,13 @@ field, `field_model_file`, accepts a single file. New revisions are enabled.
 You can keep using other Media types and File fields. No role changes are
 made. Review permissions for creating, editing, viewing and selecting Media
 and for changing page layouts.
+
+When you choose a file, the browser checks up to the first 256 KiB for
+common problems. An OBJ may name external materials or contain multiple
+objects. A glTF or GLB may refer to separate images or buffers. The check
+reads a glTF JSON section only if it fits in the sample. It never follows
+a link or rewrites your file. Drupal still validates the upload. The widget
+also reminds you to describe the model.
 
 **Check storage first.** This setup uses public storage. Anyone who knows a
 public file URL can download it even after you unpublish the Media item.

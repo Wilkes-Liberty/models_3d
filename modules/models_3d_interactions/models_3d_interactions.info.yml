@@ -1,7 +1,8 @@
 name: 3D Interactions
-description: Guide visitors through saved views and let them reshape a working copy of a scene.
+description: Add guided tours, shape editing and approved interaction profiles to 3D scenes.
 type: module
 package: Media
 core_version_requirement: ^10.3 || ^11
+configure: models_3d_interactions.settings
 dependencies:
   - models_3d:models_3d_scene
