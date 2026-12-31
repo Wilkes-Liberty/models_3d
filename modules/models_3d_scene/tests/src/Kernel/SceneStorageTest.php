@@ -17,7 +17,7 @@ use Drupal\user\Entity\User;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Exercises real local storage with a synthetic archive and scanner.
+ * Exercises scene storage with a synthetic archive and scanner.
  *
  * @group models_3d
  */
@@ -26,6 +26,12 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 final class SceneStorageTest extends KernelTestBase {
 
   private const OBJ = "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+
+  private const S3 = [
+    'bucket' => 'example-scenes',
+    'region' => 'us-east-1',
+    'prefix' => 'library/scenes',
+  ];
 
   /**
    * {@inheritdoc}
@@ -203,6 +209,156 @@ final class SceneStorageTest extends KernelTestBase {
     $this->assertFileDoesNotExist($path);
     $this->assertNull($this->container->get('keyvalue')->get('models_3d_scene')->get($file->uuid()));
     $this->assertFileExists(Packages::local($old));
+  }
+
+  /**
+   * S3 preserves the uploaded ZIP and keeps all downloads behind scene access.
+   */
+  public function testPrivateS3Storage(): void {
+    $media = Media::create(['bundle' => 'model_scene', 'name' => 'Shape', 'status' => 1]);
+    $input = $this->storage . '/input.zip';
+    $original = file_get_contents($input);
+    $legacy = Packages::preview($input, [], $media);
+    $this->setSetting('models_3d_scene_path', $this->storage . '/dedicated');
+    $mounted = Packages::preview($input, [], $media);
+    $store = new SceneObjectStore();
+    $this->container->set('models_3d_scene.s3_client', $store);
+    $this->setSetting('models_3d_scene_s3', self::S3);
+    $this->assertFileEquals($input, Packages::verify($legacy));
+    $this->assertFileEquals($input, Packages::verify($mounted));
+    $record = Packages::preview($input, [], $media);
+    $temp = File::load($record['fid']);
+    $this->assertTrue($temp->isTemporary());
+    $uri = $temp->getFileUri();
+    $this->assertMatchesRegularExpression('~^models3ds3://[a-f0-9]{48}\.zip$~D', $uri);
+    $this->assertSame(['library/scenes/' . basename($uri) => $original], $store->objects);
+    $wrappers = $this->container->get('stream_wrapper_manager');
+    $this->assertArrayNotHasKey('models3ds3', $wrappers->getWrappers(StreamWrapperInterface::VISIBLE));
+    $this->assertSame(-1, models_3d_scene_file_download($uri));
+    $this->assertStringEndsWith('/system/files/models-3d-scenes/unavailable', $temp->createFileUrl());
+    $this->assertFalse(@fopen($uri, 'rb'));
+    $this->assertFalse(@unlink('models3ds3://../' . basename($uri)));
+    $this->assertFileEquals($input, Packages::verify($record));
+    $file = Packages::commit($media, $record, $record['manifest'], 'Triangle.');
+    $this->assertCount(2, $store->objects);
+    $media->set(Packages::FIELD, ['target_id' => $file->id(), 'description' => 'Triangle.']);
+    $this->assertCount(0, $media->validate());
+    $media->save();
+    $this->assertTrue(File::load($file->id())->isPermanent());
+    $this->setSetting('models_3d_scene_s3', ['prefix' => 'other'] + self::S3);
+    try {
+      unlink($uri);
+      $this->fail('A changed prefix allowed deletion of an existing package.');
+    }
+    catch (\RuntimeException) {
+      $this->assertCount(2, $store->objects);
+    }
+    $this->setSetting('models_3d_scene_s3', self::S3);
+    $temp->delete();
+    $this->assertSame(['library/scenes/' . basename($file->getFileUri()) => $original], $store->objects);
+    $delivery = Delivery::create($this->container);
+    $version = Delivery::version(Packages::record($media));
+    $this->assertSame(self::OBJ, $delivery->published($media, $version, '0')->getContent());
+    $this->assertSame($original, $delivery->published($media, $version, 'original')->getContent());
+    $this->assertStringStartsWith('PK', $delivery->published($media, $version, 'export')->getContent());
+    $this->assertCount(1, $store->objects);
+    $switcher = $this->container->get('account_switcher');
+    $switcher->switchTo(new AnonymousUserSession());
+    try {
+      $delivery->published($media, $version, 'original');
+      $this->fail('An anonymous visitor retrieved the original ZIP.');
+    }
+    catch (NotFoundHttpException) {
+      $this->assertFalse($media->access('view'));
+    }
+    finally {
+      $switcher->switchBack();
+    }
+    $media->delete();
+    $file->delete();
+    $this->assertSame([], $store->objects);
+    $this->assertFileEquals($input, Packages::verify($mounted));
+  }
+
+  /**
+   * An invalid setting, rejected scan or failed upload must leave no file.
+   */
+  public function testS3WriteFailures(): void {
+    $media = Media::create(['bundle' => 'model_scene']);
+    $store = new SceneObjectStore();
+    $this->container->set('models_3d_scene.s3_client', $store);
+    $scanner = $this->container->get('upload_guard.policy');
+    foreach ([NULL, [], ['prefix' => '../other'] + self::S3, ['prefix' => ''] + self::S3] as $invalid) {
+      $this->setSetting('models_3d_scene_s3', $invalid);
+      try {
+        Packages::preview($this->storage . '/input.zip', [], $media);
+        $this->fail('An invalid S3 setting allowed a preview.');
+      }
+      catch (\RuntimeException) {
+        $this->assertArrayHasKey('models_3d_scene_s3', models_3d_scene_runtime_requirements());
+      }
+    }
+    $this->setSetting('models_3d_scene_s3', self::S3);
+    $scanner->reject = TRUE;
+    try {
+      Packages::preview($this->storage . '/input.zip', [], $media);
+      $this->fail('An unapproved archive was accepted.');
+    }
+    catch (\RuntimeException $error) {
+      $this->assertStringContainsString('did not pass inspection', $error->getMessage());
+      $this->assertSame([], $store->objects);
+    }
+    $scanner->reject = FALSE;
+    $store->readOnly = TRUE;
+    try {
+      Packages::preview($this->storage . '/input.zip', [], $media);
+      $this->fail('An upload succeeded without write access.');
+    }
+    catch (\RuntimeException) {
+      $this->assertSame([], File::loadMultiple());
+      $this->assertDirectoryDoesNotExist($this->storage . '/private/models-3d-scenes');
+    }
+  }
+
+  /**
+   * A previously read object may grow, change or disappear between requests.
+   */
+  public function testS3StalePreview(): void {
+    $store = new SceneObjectStore();
+    $this->container->set('models_3d_scene.s3_client', $store);
+    $this->setSetting('models_3d_scene_s3', self::S3);
+    $media = Media::create(['bundle' => 'model_scene']);
+    $input = $this->storage . '/input.zip';
+    $record = Packages::preview($input, [], $media);
+    $snapshot = Packages::verify($record);
+    $this->assertFileEquals($input, $snapshot);
+    $this->assertSame(0600, fileperms($snapshot) & 0777);
+    $this->assertFileEquals($input, Packages::verify($record));
+    $this->assertSame(1, $store->downloads);
+    file_put_contents($snapshot, 'damaged');
+    $this->assertFileEquals($input, Packages::verify($record));
+    $this->assertSame(2, $store->downloads);
+    $key = array_key_first($store->objects);
+    $store->size = 67108865;
+    try {
+      Packages::verify($record);
+      $this->fail('An oversized object was accepted.');
+    }
+    catch (\RuntimeException) {
+      $this->assertSame(2, $store->downloads);
+    }
+    $store->size = NULL;
+    $store->objects[$key][0] = 'X';
+    try {
+      Packages::verify($record);
+      $this->fail('An altered object was accepted.');
+    }
+    catch (\RuntimeException) {
+      $this->assertCount(1, $store->objects);
+    }
+    unset($store->objects[$key]);
+    $this->expectException(\RuntimeException::class);
+    Packages::verify($record);
   }
 
   /**

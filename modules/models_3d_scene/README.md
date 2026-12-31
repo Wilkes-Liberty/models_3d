@@ -17,8 +17,9 @@ or a remote service.
    [build the viewer](../../README.md#install). Enable Media Library, the PHP ZIP
    extension and [Upload Guard](https://www.drupal.org/project/upload_guard).
    Configure a scanner and check that it is ready. Test with a small ZIP first.
-2. Use local private storage outside the web root or set up a
-   [dedicated scene directory](#dedicated-scene-directory). Allow enough
+2. Choose local private storage outside the web root, a
+   [dedicated scene directory](#dedicated-scene-directory) or
+   [private Amazon S3 storage](#private-amazon-s3-storage). Allow enough
    temporary space for scanning and repackaging. Run cron regularly to
    clean up unused temporary files. Align the web server, PHP and scanner
    limits with the packages your editors will use.
@@ -78,6 +79,62 @@ under the new path before reopening the site. Remove the setting only
 after retiring or migrating every package that uses it. Before uninstalling,
 allow cron to remove expired previews and check for unused dedicated
 files. Drupal needs the module in order to remove those files safely.
+
+## Private Amazon S3 storage
+
+Use this option when several servers need the same archives and you
+already have an S3 bucket. Editors keep using the same Media form.
+Only scene packages use this setting. Other file fields keep their
+current storage and permissions.
+
+1. Install the [AWS SDK for PHP](https://packagist.org/packages/aws/aws-sdk-php)
+   with `composer require 'aws/aws-sdk-php:^3.342'` if the site does not
+   already have a compatible version. No Drupal storage module is required.
+2. Reserve a private prefix for this site and environment. Exclude it from
+   public bucket policies, file listings, download aliases and CDN routes.
+   Give the web and cron roles `s3:GetObject`, `s3:PutObject` and
+   `s3:DeleteObject` on that prefix only. Check key permissions if the
+   bucket uses a customer-managed encryption key. Use the
+   [SDK credential chain](https://docs.aws.amazon.com/sdk-for-php/v3/developer-guide/guide_credentials_default_chain.html).
+   Keep credentials out of Drupal configuration and source control.
+3. Have the deployment team set the bucket, region and prefix in
+   `settings.php` on every server. Use a prefix without a leading or
+   trailing slash. For example, a test site might use the following.
+
+   ```php
+   $settings['models_3d_scene_s3'] = [
+     'bucket' => 'example-private-uploads',
+     'region' => 'us-east-1',
+     'prefix' => 'test/models-3d-scenes',
+   ];
+   ```
+
+4. Keep PHP's temporary directory outside the web root on a filesystem
+   that supports hard links and file locking. Run web and cron processes
+   under the same user where possible. Allow local
+   space for scanning, ZIP processing and up to four cached archives
+   (256 MiB per site, server and operating system user) plus active requests. Protect this space
+   like other private files.
+5. Rebuild caches and check **Reports → Status report**. On a test site,
+   preview a small ZIP, save it and reopen it from another server.
+   Confirm that an unsigned request to the object fails and that an
+   authorized reader can view the scene. Unpublish it and check that
+   visitors lose access. Confirm that cron removes expired previews.
+
+New files use `models3ds3://` when this setting is present. The importer
+scans the package before storing it. Drupal checks access and verifies
+the package before serving scene data. A missing object, changed content
+or unavailable storage stops the operation. Check the setting, service
+role and network access before retrying. The module never switches a
+failed S3 upload to another location.
+
+Existing archives keep their original URIs. Keep older storage available
+for existing revisions, including the dedicated directory if configured.
+Back up the database and objects together. Each registration is bound
+to its bucket and key. Restore the original names when recovering data.
+Changing the bucket or prefix makes earlier S3 files inaccessible. Remove the
+setting only when no file or revision needs it. Check version retention
+and replication policies when estimating storage or retiring a site.
 
 ## Build an assembly
 

@@ -10,6 +10,7 @@ use Drupal\file\FileInterface;
 use Drupal\media\Entity\Media;
 use Drupal\media\MediaInterface;
 use Drupal\models_3d\ModelMedia;
+use Drupal\models_3d_scene\StreamWrapper\S3Stream;
 use Drupal\models_3d_scene\StreamWrapper\SceneStream;
 
 /**
@@ -39,13 +40,18 @@ final class Packages {
    * Covers both current and historical package URIs regardless of settings.
    */
   public static function protectedUri(string $uri): bool {
-    return str_starts_with($uri, self::DIRECTORY . '/') || str_starts_with($uri, SceneStream::PREFIX);
+    return str_starts_with($uri, self::DIRECTORY . '/')
+      || str_starts_with($uri, SceneStream::PREFIX)
+      || str_starts_with($uri, S3Stream::PREFIX);
   }
 
   /**
    * Provides a bounded, private destination outside the document root.
    */
   private static function path(): string {
+    if (S3Storage::configured()) {
+      return S3Storage::stage();
+    }
     if (SceneStream::configured()) {
       $path = SceneStream::directory();
       if (!$path || !is_writable($path)) {
@@ -68,6 +74,9 @@ final class Packages {
    */
   public static function local(FileInterface $file): string {
     $uri = $file->getFileUri();
+    if (str_starts_with($uri, S3Stream::PREFIX)) {
+      return S3Storage::local($uri);
+    }
     if (!preg_match('~^(?:private://models-3d-scenes/|models3d://)[a-f0-9]{48}\.zip$~D', $uri)) {
       throw new \RuntimeException('The scene package is unavailable.');
     }
@@ -175,9 +184,10 @@ final class Packages {
    * Registers verified bytes with Drupal's temporary file lifecycle.
    */
   private static function register(string $path, MediaInterface $media, array $record): array {
-    $prefix = SceneStream::configured() ? SceneStream::PREFIX : self::DIRECTORY . '/';
+    $remote = S3Storage::configured();
+    $prefix = $remote ? S3Stream::PREFIX : (SceneStream::configured() ? SceneStream::PREFIX : self::DIRECTORY . '/');
     $uri = $prefix . basename($path);
-    if (\Drupal::service('file_system')->realpath($uri) !== $path) {
+    if (!$remote && \Drupal::service('file_system')->realpath($uri) !== $path) {
       throw new \RuntimeException('The scene storage location changed. Preview the package again.');
     }
     $file = File::create([
@@ -188,7 +198,23 @@ final class Packages {
       'uid' => \Drupal::currentUser()->id(),
       'status' => 0,
     ]);
-    $file->save();
+    if ($remote) {
+      S3Storage::store($uri, $path, $record['digest']);
+    }
+    try {
+      $file->save();
+    }
+    catch (\Throwable $error) {
+      if ($remote) {
+        S3Storage::remove($uri);
+      }
+      throw $error;
+    }
+    finally {
+      if ($remote && is_file($path)) {
+        unlink($path);
+      }
+    }
     $record['fid'] = $file->id();
     $record['uuid'] = $media->uuid();
     return $record;

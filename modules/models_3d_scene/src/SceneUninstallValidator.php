@@ -9,6 +9,7 @@ use Drupal\Core\Extension\ModuleUninstallValidatorInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslationInterface;
 use Drupal\field\FieldStorageConfigInterface;
+use Drupal\models_3d_scene\StreamWrapper\S3Stream;
 use Drupal\models_3d_scene\StreamWrapper\SceneStream;
 
 /**
@@ -54,9 +55,12 @@ final class SceneUninstallValidator implements ModuleUninstallValidatorInterface
       return [(string) $this->t('Migrate or delete all 3D scene Media items, including drafts, before uninstalling 3D Model Scenes')];
     }
     // Core cannot clean up a dedicated URI after its wrapper is uninstalled.
-    if ($this->entityTypeManager->getStorage('file')->getQuery()
-      ->accessCheck(FALSE)
+    $files = $this->entityTypeManager->getStorage('file')->getQuery();
+    $dedicated = $files->orConditionGroup()
       ->condition('uri', SceneStream::PREFIX, 'STARTS_WITH')
+      ->condition('uri', S3Stream::PREFIX, 'STARTS_WITH');
+    if ($files->accessCheck(FALSE)
+      ->condition($dedicated)
       ->range(0, 1)
       ->execute()) {
       return [(string) $this->t('Retire remaining dedicated scene files, including temporary previews, before uninstalling 3D Model Scenes. Run cron after the temporary file retention period.')];
