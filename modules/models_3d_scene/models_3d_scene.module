@@ -16,6 +16,8 @@ use Drupal\file\FileUsage\DatabaseFileUsageBackend;
 use Drupal\media\MediaInterface;
 use Drupal\models_3d_scene\Editor;
 use Drupal\models_3d_scene\Packages;
+use Drupal\models_3d_scene\S3Storage;
+use Drupal\models_3d_scene\StreamWrapper\S3Stream;
 use Drupal\models_3d_scene\StreamWrapper\SceneStream;
 
 /**
@@ -112,6 +114,11 @@ function models_3d_scene_file_download($uri) {
  * Implements hook_file_delete().
  */
 function models_3d_scene_file_delete(FileInterface $file): void {
+  // Core can skip unlink when URL streams are disabled. In that case the
+  // object is still registered and cleanup must succeed before committing.
+  if (str_starts_with($file->getFileUri(), S3Stream::PREFIX)) {
+    S3Storage::remove($file->getFileUri());
+  }
   if (Packages::protectedUri($file->getFileUri())) {
     \Drupal::keyValue('models_3d_scene')->delete($file->uuid());
   }
@@ -153,6 +160,22 @@ function models_3d_scene_runtime_requirements(): array {
       'description' => t('Set models_3d_scene_path to a writable, absolute directory outside the web root and separate from public and private file storage. Check the mount on every server.'),
       'severity' => enum_exists($enum) ? $enum::Error : 2,
     ];
+  }
+  if (S3Storage::configured()) {
+    try {
+      S3Storage::stage();
+      $result['models_3d_scene_s3'] = [
+        'title' => t('Private S3 scene storage'),
+        'description' => t('New packages use S3. Verify that the site can read, write and delete objects and that the prefix denies public access.'),
+      ];
+    }
+    catch (\RuntimeException $error) {
+      $result['models_3d_scene_s3'] = [
+        'title' => t('Private S3 scene storage'),
+        'description' => t('Check the bucket, region and prefix in models_3d_scene_s3. Install the AWS SDK for PHP and provide a writable temporary directory outside the web root.'),
+        'severity' => enum_exists($enum) ? $enum::Error : 2,
+      ];
+    }
   }
   return $result;
 }

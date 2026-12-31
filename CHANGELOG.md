@@ -1,5 +1,13 @@
 # 3D Models changes
 
+## 2.1.0
+
+[Issue #15](https://git.drupalcode.org/project/models_3d/-/work_items/15)
+adds [private Amazon S3 storage](modules/models_3d_scene/README.md#private-amazon-s3-storage)
+for scene archives. Sites can share packages across web servers without
+a shared filesystem. Existing packages stay in place. The AWS SDK for
+PHP is optional. Rebuild Drupal caches after updating.
+
 ## 2.0.0
 
 [Issue #14](https://git.drupalcode.org/project/models_3d/-/work_items/14)

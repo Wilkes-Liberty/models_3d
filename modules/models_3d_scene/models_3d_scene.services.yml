@@ -8,3 +8,10 @@ services:
     class: Drupal\models_3d_scene\StreamWrapper\SceneStream
     tags:
       - { name: stream_wrapper, scheme: models3d }
+  stream_wrapper.models3ds3:
+    class: Drupal\models_3d_scene\StreamWrapper\S3Stream
+    tags:
+      - { name: stream_wrapper, scheme: models3ds3 }
+  models_3d_scene.s3_client:
+    class: Aws\S3\S3Client
+    factory: ['Drupal\models_3d_scene\S3Storage', 'createClient']

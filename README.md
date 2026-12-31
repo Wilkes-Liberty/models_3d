@@ -27,6 +27,9 @@ text alternative as a visitor before publishing new content. See the [change his
   and lets you try different angles in a live preview. Compare changes
   before replacing a scene. This workflow requires a configured
   [Upload Guard](https://www.drupal.org/project/upload_guard) scanner.
+  Store archives in local private storage, a dedicated directory or
+  [a private Amazon S3 prefix](modules/models_3d_scene/README.md#private-amazon-s3-storage).
+  Only the S3 option requires the [AWS SDK for PHP](https://packagist.org/packages/aws/aws-sdk-php).
 - Use [Visualizations](https://www.drupal.org/project/visualizations) when
   you also need a catalog of approved providers. Both Media types work
   independently of that catalog.

@@ -14,7 +14,7 @@ use Drupal\models_3d\Mesh;
  */
 final class SceneArchive {
 
-  private const MAX_BYTES = 67108864;
+  public const MAX_BYTES = 67108864;
   private const MAX_EXPANDED = 100663296;
   private const MAX_ENTRIES = 96;
   private const MAX_RATIO = 100;
